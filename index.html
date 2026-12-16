@@ -3,13 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>2D Rollercoaster Sandbox</title>
+    <title>3D Rollercoaster Sandbox</title>
     <style>
         body {
             margin: 0;
             overflow: hidden;
-            background: #1a1a2e;
-            color: #fff;
+            background: #87CEEB;
             font-family: system-ui, -apple-system, sans-serif;
             user-select: none;
         }
@@ -17,270 +16,637 @@
             position: absolute;
             top: 15px;
             left: 15px;
-            background: rgba(22, 33, 62, 0.9);
+            width: 290px;
+            background: rgba(18, 24, 38, 0.88);
+            backdrop-filter: blur(8px);
+            color: #fff;
             padding: 15px;
-            border-radius: 10px;
-            border: 1px solid #0f3460;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
             display: flex;
             flex-direction: column;
             gap: 10px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            z-index: 10;
         }
-        .btn-group {
+        h3 {
+            margin: 0;
+            font-size: 1.05rem;
             display: flex;
-            gap: 8px;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .section-label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 6px;
         }
         button {
-            background: #0f3460;
-            color: white;
-            border: 1px solid #e94560;
-            padding: 8px 12px;
-            border-radius: 5px;
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            padding: 8px 6px;
+            border-radius: 6px;
             cursor: pointer;
-            font-weight: bold;
-            transition: 0.2s;
+            font-weight: 600;
+            font-size: 0.8rem;
+            transition: all 0.15s;
         }
-        button:hover, button.active {
-            background: #e94560;
+        button:hover {
+            background: #3b82f6;
+            border-color: #60a5fa;
         }
-        #stats {
-            font-size: 0.9rem;
-            color: #a2a8d3;
+        button.accent {
+            background: #e11d48;
+            border-color: #fb7185;
         }
-        canvas {
-            display: block;
-            cursor: crosshair;
+        button.accent:hover {
+            background: #be123c;
+        }
+        button.active {
+            background: #10b981;
+            border-color: #34d399;
+            color: #064e3b;
+        }
+        #telemetry {
+            background: rgba(0, 0, 0, 0.35);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .stat-val {
+            font-weight: 800;
+            color: #38bdf8;
+        }
+        #controls-hint {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            background: rgba(18, 24, 38, 0.75);
+            color: #cbd5e1;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            pointer-events: none;
         }
     </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com",
+                "three/addons/": "https://unpkg.com"
+            }
+        }
+    </script>
 </head>
 <body>
 
 <div id="ui">
-    <strong>🎢 Coaster Sandbox</strong>
-    <div class="btn-group">
-        <button id="btn-normal" class="active" onclick="setTool('normal')">Normal Track</button>
-        <button id="btn-boost" onclick="setTool('boost')">Boost Track ⚡</button>
+    <h3>🎢 3D Coaster Sandbox</h3>
+
+    <div id="telemetry">
+        <div>Speed: <span id="stat-speed" class="stat-val">0 mph</span></div>
+        <div>G-Force: <span id="stat-g" class="stat-val">1.0 G</span></div>
     </div>
-    <div class="btn-group">
-        <button onclick="spawnCar()">▶ Launch Car</button>
-        <button onclick="undoSegment()">↩ Undo</button>
-        <button onclick="clearTrack()">🗑 Clear</button>
+
+    <div class="section-label">Camera & Train</div>
+    <div class="grid">
+        <button id="btn-cam" onclick="toggleCamera()">🎥 Ride POV</button>
+        <button class="accent" onclick="resetTrain()">▶ Launch Train</button>
     </div>
-    <div id="stats">Click & drag to draw track.</div>
+
+    <div class="section-label">Track Builder</div>
+    <div class="grid-3">
+        <button onclick="addPiece('straight')">⬆ Straight</button>
+        <button onclick="addPiece('up')">↗ Hill Up</button>
+        <button onclick="addPiece('down')">↘ Drop</button>
+        <button onclick="addPiece('left')">↖ Turn L</button>
+        <button onclick="addPiece('right')">↗ Turn R</button>
+        <button onclick="addPiece('boost')">⚡ Boost</button>
+    </div>
+    <div class="grid">
+        <button onclick="addPiece('loop')">➰ Loop-de-Loop</button>
+        <button onclick="addPiece('corkscrew')">🌀 Corkscrew</button>
+    </div>
+
+    <div class="section-label">Manage Track</div>
+    <div class="grid-3">
+        <button onclick="undoNode()">↩ Undo</button>
+        <button onclick="loadPreset()">⭐ Preset</button>
+        <button onclick="clearAll()">🗑 Clear</button>
+    </div>
 </div>
 
-<canvas id="gameCanvas"></canvas>
+<div id="controls-hint">Orbit View: Left-Click Drag to Rotate • Right-Click Drag to Pan • Scroll to Zoom</div>
 
-<script>
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const statsEl = document.getElementById('stats');
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    // --- SCENE & RENDERER SETUP ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7dd3fc);
+    scene.fog = new THREE.FogExp2(0x7dd3fc, 0.0022);
 
-    let tracks = [];
-    let isDrawing = false;
-    let lastPoint = null;
-    let currentTool = 'normal';
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(60, 45, 70);
 
-    // Coaster Car Physics State
-    let car = {
-        active: false,
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        radius: 10
-    };
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
 
-    const GRAVITY = 0.25;
-    const FRICTION = 0.996;
-    const BOOST_FORCE = 0.6;
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
 
-    function setTool(tool) {
-        currentTool = tool;
-        document.getElementById('btn-normal').classList.toggle('active', tool === 'normal');
-        document.getElementById('btn-boost').classList.toggle('active', tool === 'boost');
-    }
+    // --- LIGHTING ---
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3f6212, 0.7);
+    scene.add(hemiLight);
 
-    // Mouse Events for Track Building
-    canvas.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
-        isDrawing = true;
-        lastPoint = { x: e.clientX, y: e.clientY };
-    });
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
+    dirLight.position.set(80, 140, 60);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 10;
+    dirLight.shadow.camera.far = 400;
+    const d = 140;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
 
-    canvas.addEventListener('mousemove', (e) => {
-        if (!isDrawing) return;
-        const currentPoint = { x: e.clientX, y: e.clientY };
-        const dist = Math.hypot(currentPoint.x - lastPoint.x, currentPoint.y - lastPoint.y);
+    // --- PARK ENVIRONMENT (GROUND, TREES, MOUNTAINS) ---
+    const groundGeo = new THREE.PlaneGeometry(1200, 1200);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
 
-        // Create smooth segments every 20 pixels
-        if (dist > 20) {
-            tracks.push({
-                x1: lastPoint.x,
-                y1: lastPoint.y,
-                x2: currentPoint.x,
-                y2: currentPoint.y,
-                type: currentTool
-            });
-            lastPoint = currentPoint;
+    const gridHelper = new THREE.GridHelper(600, 60, 0x365314, 0x3f6212);
+    gridHelper.position.y = 0.05;
+    scene.add(gridHelper);
+
+    function buildScenery() {
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
+        const mountainMat = new THREE.MeshStandardMaterial({ color: 0x64748b, flatShading: true });
+
+        // Stylized Trees
+        for (let i = 0; i < 90; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 45 + Math.random() * 220;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 3, 6), trunkMat);
+            trunk.position.y = 1.5;
+            trunk.castShadow = true;
+
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.8, 7, 7), leafMat);
+            leaves.position.y = 5.5;
+            leaves.castShadow = true;
+
+            tree.add(trunk, leaves);
+            tree.position.set(x, 0, z);
+            const scale = 0.8 + Math.random() * 0.9;
+            tree.scale.set(scale, scale, scale);
+            scene.add(tree);
         }
-    });
 
-    window.addEventListener('mouseup', () => {
-        isDrawing = false;
-        lastPoint = null;
-    });
-
-    function spawnCar() {
-        if (tracks.length === 0) {
-            statsEl.innerText = "Draw a track first!";
-            return;
+        // Distant Low-Poly Mountains
+        for (let i = 0; i < 18; i++) {
+            const angle = (i / 18) * Math.PI * 2;
+            const dist = 280 + Math.random() * 60;
+            const radius = 40 + Math.random() * 35;
+            const height = 50 + Math.random() * 70;
+            const mtn = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 6), mountainMat);
+            mtn.position.set(Math.cos(angle) * dist, height / 2 - 2, Math.sin(angle) * dist);
+            scene.add(mtn);
         }
-        car.active = true;
-        car.x = tracks[0].x1;
-        car.y = tracks[0].y1 - 15;
-        car.vx = 2; // Initial push
-        car.vy = 0;
     }
+    buildScenery();
 
-    function undoSegment() {
-        for(let i = 0; i < 5; i++) tracks.pop();
-    }
+    // --- TRACK DATA & 3D MESH GENERATION ---
+    let nodes = []; // { pos: Vector3, up: Vector3, boost: boolean, pieceCount: number }
+    let trackGroup = new THREE.Group();
+    scene.add(trackGroup);
 
-    function clearTrack() {
-        tracks = [];
-        car.active = false;
-        statsEl.innerText = "Track cleared.";
-    }
+    let curve = null;
+    let boostRanges = []; // [startT, endT]
+    let totalTrackLength = 1;
 
-    // Helper: Closest point on a line segment
-    function getClosestPointOnSegment(px, py, x1, y1, x2, y2) {
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        const lenSq = dx * dx + dy * dy;
-        if (lenSq === 0) return { x: x1, y: y1 };
-        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
-        t = Math.max(0, Math.min(1, t));
-        return { x: x1 + t * dx, y: y1 + t * dy };
-    }
+    // Cursor state for adding pieces sequentially
+    let cursorPos = new THREE.Vector3(0, 6, 0);
+    let cursorDir = new THREE.Vector3(0, 0, -1);
+    let cursorUp = new THREE.Vector3(0, 1, 0);
 
-    function updatePhysics() {
-        if (!car.active) return;
+    function rebuildTrackMesh() {
+        while (trackGroup.children.length > 0) {
+            trackGroup.remove(trackGroup.children[0]);
+        }
+        if (nodes.length < 2) return;
 
-        // Apply Gravity & Air Friction
-        car.vy += GRAVITY;
-        car.vx *= FRICTION;
-        car.vy *= FRICTION;
+        const points = nodes.map(n => n.pos);
+        curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.5);
+        totalTrackLength = curve.getLength();
 
-        car.x += car.vx;
-        car.y += car.vy;
+        const divisions = Math.max(40, Math.floor(totalTrackLength * 1.4));
+        const leftRailPts = [];
+        const rightRailPts = [];
+        const spinePts = [];
 
-        // Track Collision & Constraint
-        let onTrack = false;
-        for (let seg of tracks) {
-            const closest = getClosestPointOnSegment(car.x, car.y, seg.x1, seg.y1, seg.x2, seg.y2);
-            const dx = car.x - closest.x;
-            const dy = car.y - closest.y;
-            const dist = Math.hypot(dx, dy);
+        const tieGeo = new THREE.BoxGeometry(2.4, 0.18, 0.35);
+        const tieMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
+        const boostTieMat = new THREE.MeshStandardMaterial({ color: 0x00f5d4, emissive: 0x00bbf9, emissiveIntensity: 0.6 });
+        const supportMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 });
 
-            if (dist < car.radius + 4) {
-                onTrack = true;
-                // Push car out of track
-                const nx = dx / (dist || 1);
-                const ny = dy / (dist || 1);
-                car.x = closest.x + nx * (car.radius + 4);
-                car.y = closest.y + ny * (car.radius + 4);
+        for (let i = 0; i <= divisions; i++) {
+            const t = i / divisions;
+            const pt = curve.getPointAt(t);
+            const tangent = curve.getTangentAt(t).normalize();
 
-                // Project velocity onto track tangent
-                const segDx = seg.x2 - seg.x1;
-                const segDy = seg.y2 - seg.y1;
-                const segLen = Math.hypot(segDx, segDy);
-                const tx = segDx / segLen;
-                const ty = segDy / segLen;
+            // Interpolate Up vector from nearest nodes for inversions & banking
+            const nodeFloatIdx = t * (nodes.length - 1);
+            const idx0 = Math.floor(nodeFloatIdx);
+            const idx1 = Math.min(nodes.length - 1, idx0 + 1);
+            const alpha = nodeFloatIdx - idx0;
+            const rawUp = new THREE.Vector3().lerpVectors(nodes[idx0].up, nodes[idx1].up, alpha).normalize();
 
-                let speed = car.vx * tx + car.vy * ty;
+            // Orthonormalize frame
+            const right = new THREE.Vector3().crossVectors(tangent, rawUp).normalize();
+            const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
 
-                // Apply Boost if on Boost Track
-                if (seg.type === 'boost') {
-                    speed += (speed >= 0 ? BOOST_FORCE : -BOOST_FORCE);
-                }
+            leftRailPts.push(pt.clone().addScaledVector(right, -0.95));
+            rightRailPts.push(pt.clone().addScaledVector(right, 0.95));
+            spinePts.push(pt.clone().addScaledVector(up, -0.55));
 
-                car.vx = tx * speed;
-                car.vy = ty * speed;
+            const isBoost = nodes[idx0].boost;
+
+            // Cross-ties every 2 steps
+            if (i % 2 === 0) {
+                const tie = new THREE.Mesh(tieGeo, isBoost ? boostTieMat : tieMat);
+                tie.position.copy(pt).addScaledVector(up, -0.15);
+                const rotMatrix = new THREE.Matrix4().makeBasis(right, up, tangent.clone().negate());
+                tie.quaternion.setFromRotationMatrix(rotMatrix);
+                tie.castShadow = true;
+                trackGroup.add(tie);
+            }
+
+            // Support Pillars down to ground (only when track is upright and above ground)
+            if (i % 10 === 0 && up.y > 0.3 && pt.y > 2) {
+                const pillarHeight = pt.y - 0.5;
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, pillarHeight, 8), supportMat);
+                pillar.position.set(pt.x, pillarHeight / 2, pt.z);
+                pillar.castShadow = true;
+                pillar.receiveShadow = true;
+                trackGroup.add(pillar);
             }
         }
 
-        const totalSpeed = Math.round(Math.hypot(car.vx, car.vy) * 5);
-        statsEl.innerText = `Speed: ${totalSpeed} mph ${onTrack ? '(On Track)' : '(Airborne!)'}`;
+        // Build Left, Right, and Spine Tubes
+        const railMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.6, roughness: 0.25 });
+        const spineMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness: 0.4, roughness: 0.4 });
 
-        // Reset if out of bounds
-        if (car.y > canvas.height + 100 || car.x > canvas.width + 100 || car.x < -100) {
-            car.active = false;
-            statsEl.innerText = "Car went off-screen! Click Launch to retry.";
-        }
+        const leftCurve = new THREE.CatmullRomCurve3(leftRailPts);
+        const rightCurve = new THREE.CatmullRomCurve3(rightRailPts);
+        const spineCurve = new THREE.CatmullRomCurve3(spinePts);
+
+        const leftMesh = new THREE.Mesh(new THREE.TubeGeometry(leftCurve, divisions, 0.14, 8, false), railMat);
+        const rightMesh = new THREE.Mesh(new THREE.TubeGeometry(rightCurve, divisions, 0.14, 8, false), railMat);
+        const spineMesh = new THREE.Mesh(new THREE.TubeGeometry(spineCurve, divisions, 0.28, 8, false), spineMat);
+
+        leftMesh.castShadow = true;
+        rightMesh.castShadow = true;
+        spineMesh.castShadow = true;
+
+        trackGroup.add(leftMesh, rightMesh, spineMesh);
     }
 
-    function draw() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        // Draw Grid Background
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-        ctx.lineWidth = 1;
-        for (let x = 0; x < canvas.width; x += 40) {
-            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-        }
-        for (let y = 0; y < canvas.height; y += 40) {
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    // --- TRACK PIECE BUILDERS ---
+    window.addPiece = function(type) {
+        if (nodes.length === 0) {
+            cursorPos.set(0, 8, 30);
+            cursorDir.set(0, 0, -1);
+            cursorUp.set(0, 1, 0);
+            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), boost: false, groupSize: 1 });
         }
 
-        // Draw Support Pillars
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.lineWidth = 2;
-        for (let i = 0; i < tracks.length; i += 4) {
-            ctx.beginPath();
-            ctx.moveTo(tracks[i].x1, tracks[i].y1);
-            ctx.lineTo(tracks[i].x1, canvas.height);
-            ctx.stroke();
+        const stepLen = 12;
+        let added = 0;
+
+        if (type === 'straight' || type === 'boost') {
+            cursorPos.addScaledVector(cursorDir, stepLen);
+            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), boost: type === 'boost', groupSize: 1 });
+        }
+        else if (type === 'up') {
+            cursorDir.y = Math.min(0.75, cursorDir.y + 0.35);
+            cursorDir.normalize();
+            cursorPos.addScaledVector(cursorDir, stepLen);
+            cursorPos.y = Math.max(2, cursorPos.y);
+            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), boost: false, groupSize: 1 });
+        }
+        else if (type === 'down') {
+            cursorDir.y = Math.max(-0.75, cursorDir.y - 0.35);
+            cursorDir.normalize();
+            cursorPos.addScaledVector(cursorDir, stepLen);
+            if (cursorPos.y < 3) {
+                cursorPos.y = 3;
+                cursorDir.y = 0;
+                cursorDir.normalize();
+            }
+            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), boost: false, groupSize: 1 });
+        }
+        else if (type === 'left' || type === 'right') {
+            const turnAngle = (type === 'left' ? 1 : -1) * (Math.PI / 5);
+            const bankAngle = (type === 'left' ? -1 : 1) * 0.45;
+            for (let i = 0; i < 2; i++) {
+                cursorDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle / 2).normalize();
+                cursorPos.addScaledVector(cursorDir, stepLen * 0.85);
+                const right = new THREE.Vector3().crossVectors(cursorDir, new THREE.Vector3(0, 1, 0)).normalize();
+                const bankedUp = new THREE.Vector3(0, 1, 0).addScaledVector(right, Math.sin(bankAngle)).normalize();
+                nodes.push({ pos: cursorPos.clone(), up: bankedUp, boost: false, groupSize: 2 });
+            }
+            cursorUp.set(0, 1, 0);
+        }
+        else if (type === 'loop') {
+            // Level out before loop
+            cursorDir.y = 0;
+            cursorDir.normalize();
+            cursorUp.set(0, 1, 0);
+
+            const radius = 14;
+            const steps = 12;
+            const right = new THREE.Vector3().crossVectors(cursorDir, cursorUp).normalize();
+            const startPos = cursorPos.clone();
+            const forwardDir = cursorDir.clone();
+
+            for (let i = 1; i <= steps; i++) {
+                const theta = (i / steps) * Math.PI * 2;
+                const lateralOffset = (i / steps) * 4.5; // Teardrop offset so exit clears entry
+                const pos = startPos.clone()
+                    .addScaledVector(forwardDir, Math.sin(theta) * radius)
+                    .addScaledVector(new THREE.Vector3(0, 1, 0), radius - Math.cos(theta) * radius)
+                    .addScaledVector(right, lateralOffset);
+
+                const upVec = new THREE.Vector3()
+                    .addScaledVector(forwardDir, -Math.sin(theta))
+                    .addScaledVector(new THREE.Vector3(0, 1, 0), Math.cos(theta))
+                    .normalize();
+
+                nodes.push({ pos, up: upVec, boost: i <= 2, groupSize: steps });
+                cursorPos.copy(pos);
+            }
+            cursorUp.set(0, 1, 0);
+        }
+        else if (type === 'corkscrew') {
+            cursorDir.y = 0;
+            cursorDir.normalize();
+            const radius = 8;
+            const steps = 12;
+            const forwardDir = cursorDir.clone();
+            const right = new THREE.Vector3().crossVectors(forwardDir, new THREE.Vector3(0, 1, 0)).normalize();
+            const startPos = cursorPos.clone();
+
+            for (let i = 1; i <= steps; i++) {
+                const theta = (i / steps) * Math.PI * 2;
+                const pos = startPos.clone()
+                    .addScaledVector(forwardDir, (i / steps) * 38)
+                    .addScaledVector(right, radius - Math.cos(theta) * radius)
+                    .addScaledVector(new THREE.Vector3(0, 1, 0), Math.sin(theta) * radius);
+
+                const upVec = new THREE.Vector3()
+                    .addScaledVector(right, Math.cos(theta))
+                    .addScaledVector(new THREE.Vector3(0, 1, 0), Math.cos(theta))
+                    .normalize();
+                // Accurate inward normal for horizontal helix
+                upVec.copy(right).multiplyScalar(Math.cos(theta)).addScaledVector(new THREE.Vector3(0, 1, 0), -Math.sin(theta + Math.PI/2)).normalize();
+
+                nodes.push({ pos, up: upVec, boost: false, groupSize: steps });
+                cursorPos.copy(pos);
+            }
+            cursorUp.set(0, 1, 0);
         }
 
-        // Draw Tracks
-        for (let seg of tracks) {
-            ctx.beginPath();
-            ctx.moveTo(seg.x1, seg.y1);
-            ctx.lineTo(seg.x2, seg.y2);
-            ctx.lineWidth = 6;
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = seg.type === 'boost' ? '#00f5d4' : '#e94560';
-            ctx.stroke();
+        rebuildTrackMesh();
+    };
+
+    window.undoNode = function() {
+        if (nodes.length <= 1) return;
+        const count = nodes[nodes.length - 1].groupSize || 1;
+        for (let i = 0; i < count && nodes.length > 1; i++) {
+            nodes.pop();
+        }
+        const last = nodes[nodes.length - 1];
+        cursorPos.copy(last.pos);
+        cursorUp.copy(last.up);
+        rebuildTrackMesh();
+    };
+
+    window.clearAll = function() {
+        nodes = [];
+        while (trackGroup.children.length > 0) trackGroup.remove(trackGroup.children[0]);
+        curve = null;
+        trainDistance = 0;
+        trainSpeed = 0;
+    };
+
+    window.loadPreset = function() {
+        clearAll();
+        // Build an exciting starter coaster with lift hill, big drop, loop, banked turns, and corkscrew
+        addPiece('boost');
+        addPiece('up');
+        addPiece('up');
+        addPiece('up');
+        addPiece('straight');
+        addPiece('down');
+        addPiece('down');
+        addPiece('down');
+        addPiece('boost');
+        addPiece('loop');
+        addPiece('straight');
+        addPiece('left');
+        addPiece('left');
+        addPiece('boost');
+        addPiece('corkscrew');
+        addPiece('right');
+        addPiece('right');
+        addPiece('straight');
+        resetTrain();
+    };
+
+    // --- 3D MULTI-CAR COASTER TRAIN ---
+    const trainGroup = new THREE.Group();
+    scene.add(trainGroup);
+
+    const NUM_CARS = 4;
+    const CAR_GAP = 2.6;
+    const cars = [];
+
+    for (let i = 0; i < NUM_CARS; i++) {
+        const car = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: i === 0 ? 0xfacc15 : 0x38bdf8,
+            metalness: 0.4,
+            roughness: 0.2
+        });
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 2.2), bodyMat);
+        chassis.position.y = 0.55;
+        chassis.castShadow = true;
+
+        // Nose cone on lead car
+        if (i === 0) {
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.2, 8), bodyMat);
+            nose.rotation.x = -Math.PI / 2;
+            nose.position.set(0, 0.55, -1.6);
+            car.add(nose);
         }
 
-        // Draw Coaster Car
-        if (car.active) {
-            ctx.beginPath();
-            ctx.arc(car.x, car.y, car.radius, 0, Math.PI * 2);
-            ctx.fillStyle = '#fee440';
-            ctx.fill();
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = '#1a1a2e';
-            ctx.stroke();
-        }
+        // Dark seat interior
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        seat.position.y = 0.85;
+
+        car.add(chassis, seat);
+        trainGroup.add(car);
+        cars.push(car);
     }
 
-    function loop() {
-        updatePhysics();
-        draw();
-        requestAnimationFrame(loop);
+    let trainDistance = 0;
+    let trainSpeed = 18;
+    let isPovCamera = false;
+
+    window.resetTrain = function() {
+        trainDistance = NUM_CARS * CAR_GAP + 2;
+        trainSpeed = 16;
+    };
+
+    window.toggleCamera = function() {
+        isPovCamera = !isPovCamera;
+        const btn = document.getElementById('btn-cam');
+        btn.classList.toggle('active', isPovCamera);
+        btn.innerText = isPovCamera ? '🌍 Orbit View' : '🎥 Ride POV';
+        controls.enabled = !isPovCamera;
+    };
+
+    // Helper to get exact 3D position and orientation matrix along the spline
+    function getFrameAtDistance(dist) {
+        const t = Math.max(0, Math.min(1, dist / totalTrackLength));
+        const pos = curve.getPointAt(t);
+        const tangent = curve.getTangentAt(t).normalize();
+
+        const nodeFloatIdx = t * (nodes.length - 1);
+        const idx0 = Math.floor(nodeFloatIdx);
+        const idx1 = Math.min(nodes.length - 1, idx0 + 1);
+        const alpha = nodeFloatIdx - idx0;
+        const rawUp = new THREE.Vector3().lerpVectors(nodes[idx0].up, nodes[idx1].up, alpha).normalize();
+
+        const right = new THREE.Vector3().crossVectors(tangent, rawUp).normalize();
+        const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
+        const isBoost = nodes[idx0].boost;
+
+        return { pos, tangent, right, up, isBoost };
+    }
+
+    // --- PHYSICS & ANIMATION LOOP ---
+    const clock = new THREE.Clock();
+    const speedEl = document.getElementById('stat-speed');
+    const gForceEl = document.getElementById('stat-g');
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+
+        if (curve && totalTrackLength > 10) {
+            const leadFrame = getFrameAtDistance(trainDistance);
+
+            // Gravity acceleration along track slope (-tangent.y * g)
+            const GRAVITY = 28.0;
+            trainSpeed -= leadFrame.tangent.y * GRAVITY * dt;
+
+            // Boost track propulsion
+            if (leadFrame.isBoost && trainSpeed < 48) {
+                trainSpeed += 38.0 * dt;
+            }
+
+            // Air & rolling resistance
+            trainSpeed *= (1 - 0.08 * dt);
+
+            // Minimum chain-lift speed so train doesn't get stuck on gentle hills
+            if (trainSpeed < 9 && leadFrame.tangent.y > -0.1) {
+                trainSpeed = 9;
+            }
+
+            trainDistance += trainSpeed * dt;
+
+            // Loop back to station when reaching the end
+            if (trainDistance >= totalTrackLength - 1) {
+                resetTrain();
+            }
+
+            // Position all linked cars along the track spline
+            for (let i = 0; i < NUM_CARS; i++) {
+                const carDist = Math.max(0.5, trainDistance - i * CAR_GAP);
+                const frame = getFrameAtDistance(carDist);
+                const car = cars[i];
+
+                car.position.copy(frame.pos);
+                const rotMat = new THREE.Matrix4().makeBasis(frame.right, frame.up, frame.tangent.clone().negate());
+                car.quaternion.setFromRotationMatrix(rotMat);
+            }
+
+            // First-Person Ride Camera attached to lead car
+            if (isPovCamera) {
+                const povOffset = leadFrame.up.clone().multiplyScalar(1.75).addScaledVector(leadFrame.tangent, 0.4);
+                camera.position.copy(leadFrame.pos).add(povOffset);
+                const lookTarget = leadFrame.pos.clone().addScaledVector(leadFrame.tangent, 12).addScaledVector(leadFrame.up, 1.2);
+                camera.up.copy(leadFrame.up);
+                camera.lookAt(lookTarget);
+            } else {
+                camera.up.set(0, 1, 0);
+                controls.update();
+            }
+
+            // Update HUD Telemetry
+            const mph = Math.round(trainSpeed * 2.2);
+            const gForce = Math.max(0.1, (leadFrame.up.y + (trainSpeed * trainSpeed) / 450)).toFixed(1);
+            speedEl.innerText = `${mph} mph`;
+            gForceEl.innerText = `${gForce} G`;
+        } else {
+            controls.update();
+        }
+
+        renderer.render(scene, camera);
     }
 
     window.addEventListener('resize', () => {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    loop();
+    // Load the preset coaster automatically on startup
+    loadPreset();
+    animate();
 </script>
 </body>
 </html>
