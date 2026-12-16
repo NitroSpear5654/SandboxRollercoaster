@@ -1,1121 +1,200 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Theme Park & Coaster Sandbox</title>
-    <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            background: #7dd3fc;
-            font-family: system-ui, -apple-system, sans-serif;
-            user-select: none;
-        }
-        #error-banner {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            background: #dc2626;
-            color: white;
-            padding: 12px 20px;
-            font-weight: bold;
-            z-index: 9999;
-            font-family: monospace;
-        }
-        #ui {
-            position: absolute;
-            top: 12px;
-            left: 12px;
-            width: 310px;
-            max-height: calc(100vh - 24px);
-            overflow-y: auto;
-            background: rgba(15, 23, 42, 0.92);
-            backdrop-filter: blur(10px);
-            color: #fff;
-            padding: 14px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-            display: flex;
-            flex-direction: column;
-            gap: 9px;
-            z-index: 10;
-        }
-        #ui::-webkit-scrollbar { width: 5px; }
-        #ui::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-
-        .header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        h3 { margin: 0; font-size: 1.05rem; }
-
-        #tycoon-bar {
-            background: rgba(0, 0, 0, 0.45);
-            padding: 8px 10px;
-            border-radius: 8px;
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.85rem;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .money { color: #4ade80; font-weight: 800; }
-        .guests { color: #fbbf24; font-weight: 700; }
-
-        #telemetry {
-            background: rgba(30, 41, 59, 0.7);
-            padding: 7px 10px;
-            border-radius: 8px;
-            font-size: 0.78rem;
-            display: flex;
-            justify-content: space-between;
-            color: #cbd5e1;
-        }
-        .stat-val { font-weight: 800; color: #38bdf8; }
-
-        .section-label {
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: #94a3b8;
-            margin-top: 2px;
-            display: flex;
-            justify-content: space-between;
-        }
-        .free-badge {
-            color: #38bdf8;
-            font-weight: 700;
-        }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
-
-        button {
-            background: #1e293b;
-            color: #f8fafc;
-            border: 1px solid #334155;
-            padding: 7px 5px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 0.77rem;
-            transition: all 0.15s;
-        }
-        button:hover { background: #3b82f6; border-color: #60a5fa; }
-        button.accent { background: #e11d48; border-color: #fb7185; }
-        button.accent:hover { background: #be123c; }
-        button.active { background: #10b981; border-color: #34d399; color: #064e3b; }
-        button.placing { background: #f59e0b; border-color: #fcd34d; color: #451a03; }
-
-        #status-toast {
-            position: absolute;
-            top: 15px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(15, 23, 42, 0.92);
-            color: #f8fafc;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            border: 1px solid rgba(255,255,255,0.2);
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.25s;
-            z-index: 20;
-        }
-        #controls-hint {
-            position: absolute;
-            bottom: 12px;
-            right: 12px;
-            background: rgba(15, 23, 42, 0.85);
-            color: #cbd5e1;
-            padding: 7px 12px;
-            border-radius: 8px;
-            font-size: 0.78rem;
-            pointer-events: none;
-            z-index: 10;
-        }
-    </style>
-
-    <script>
-        window.addEventListener('error', function(e) {
-            const banner = document.getElementById('error-banner');
-            banner.style.display = 'block';
-            banner.innerText = 'Error: ' + e.message;
-        });
-    </script>
-
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://jsdelivr.net",
-                "three/addons/": "https://jsdelivr.net"
-            }
-        }
-    </script>
+<meta charset="UTF-8">
+<title>3D Coaster</title>
+<style>
+body{margin:0;overflow:hidden;font-family:sans-serif;user-select:none}
+#ui{position:fixed;top:10px;left:10px;background:#0f172ad9;color:#fff;padding:10px;border-radius:10px;width:230px;display:grid;gap:5px;font-size:12px}
+button{background:#1e293b;color:#fff;border:1px solid #475569;padding:5px;border-radius:5px;cursor:pointer}
+button:hover{background:#2563eb}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+</style>
 </head>
 <body>
-
-<div id="error-banner"></div>
-<div id="status-toast">Notice</div>
-
 <div id="ui">
-    <div class="header-row">
-        <h3>🎢 Coaster Park Tycoon</h3>
-        <button id="btn-time" onclick="toggleDayNight()" style="padding: 4px 9px;">🌙 Night</button>
-    </div>
-
-    <div id="tycoon-bar">
-        <div>Cash: <span id="stat-money" class="money">$500</span></div>
-        <div>Guests: <span id="stat-guests" class="guests">12</span></div>
-    </div>
-
-    <div id="telemetry">
-        <div>Speed: <span id="stat-speed" class="stat-val">0 mph</span></div>
-        <div>G: <span id="stat-g" class="stat-val">1.0</span></div>
-        <div>Excitement: <span id="stat-excite" class="stat-val">High</span></div>
-    </div>
-
-    <div class="section-label">Camera & Train</div>
-    <div class="grid">
-        <button id="btn-cam" onclick="toggleCamera()">🎥 Ride POV</button>
-        <button class="accent" onclick="resetTrain()">▶ Launch Train</button>
-    </div>
-
-    <div class="section-label">
-        <span>Coaster Track</span>
-        <span class="free-badge">FREE BUILD</span>
-    </div>
-    <div class="grid-3">
-        <button onclick="addPiece('station')">🚉 Station</button>
-        <button onclick="addPiece('chain')">⛓️ Chain Lift</button>
-        <button onclick="addPiece('straight')">⬆ Straight</button>
-        <button onclick="addPiece('up')">↗ Hill Up</button>
-        <button onclick="addPiece('down')">↘ Drop</button>
-        <button onclick="addPiece('boost')">⚡ Boost</button>
-        <button onclick="addPiece('left')">↖ Turn L</button>
-        <button onclick="addPiece('right')">↗ Turn R</button>
-        <button onclick="addPiece('loop')">➰ Loop</button>
-    </div>
-    <div class="grid">
-        <button onclick="addPiece('corkscrew')">🌀 Corkscrew</button>
-        <button onclick="undoNode()">↩ Undo Piece</button>
-    </div>
-
-    <div class="section-label">
-        <span>Park Rides & Food</span>
-        <span>Click Grass to Place</span>
-    </div>
-    <div class="grid">
-        <button id="place-ferris" onclick="selectPlaceItem('ferris')">🎡 Ferris Wheel ($250)</button>
-        <button id="place-burger" onclick="selectPlaceItem('burger')">🍔 Burger Stand ($100)</button>
-        <button id="place-icecream" onclick="selectPlaceItem('icecream')">🍦 Ice Cream ($80)</button>
-        <button id="place-tree" onclick="selectPlaceItem('tree')">🌳 Park Tree ($20)</button>
-    </div>
-
-    <div class="section-label">Preset & Reset</div>
-    <div class="grid">
-        <button onclick="loadPreset()">⭐ Load Mega Park</button>
-        <button onclick="clearAll()">🗑 Clear Track</button>
-    </div>
+  <div style="display:flex;justify-content:space-between">
+    <b>🎢 Coaster Park</b><span id="m" style="color:#4ade80">$400</span><button id="dn">🌙</button>
+  </div>
+  <div class="g"><button id="pv">🎥 POV</button><button id="go" style="background:#e11d48">▶ Launch</button></div>
+  <div class="g3">
+    <button data-t="st">🚉Stn</button><button data-t="ch">⛓️Lift</button><button data-t="fw">⬆Fwd</button>
+    <button data-t="up">↗Up</button><button data-t="dn">↘Drop</button><button data-t="bs">⚡Boost</button>
+    <button data-t="lt">↖Left</button><button data-t="rt">↗Right</button><button data-t="lp">➰Loop</button>
+  </div>
+  <div class="g">
+    <button id="pr">⭐Preset</button><button id="cl">🗑Clear</button>
+    <button data-p="w">🎡Wheel $200</button><button data-p="f">🍔Food $80</button>
+  </div>
 </div>
-
-<div id="controls-hint">Left-Drag: Rotate • Right-Drag: Pan • Scroll: Zoom • Click Grass: Place Selected Shop/Ride</div>
-
 <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as T from 'https://esm.sh';
+import { OrbitControls as O } from 'https://esm.sh';
 
-    // --- TYCOON STATE ---
-    let money = 500;
-    let guestCount = 12;
-    let isNight = false;
-    let selectedPlaceType = null;
-    let stationWaitTimer = 0;
+const $ = id => document.getElementById(id),
+  sc = new T.Scene(),
+  cam = new T.PerspectiveCamera(65, innerWidth / innerHeight, .1, 900),
+  ren = new T.WebGLRenderer({ antialias: 1 }),
+  ctl = new O(cam, ren.domElement);
 
-    const moneyEl = document.getElementById('stat-money');
-    const guestsEl = document.getElementById('stat-guests');
-    const exciteEl = document.getElementById('stat-excite');
-    const toastEl = document.getElementById('status-toast');
-    let toastTimeout = null;
+let money = 400, night = 0, pov = 0, place = 0,
+  nodes = [], tg = new T.Group(), pg = new T.Group(), wheels = [],
+  curve, len = 1, dist = 0, spd = 14, wait = 0, cd = 0,
+  cp = new T.Vector3(0, 5, 30), cdv = new T.Vector3(0, 0, -1);
 
-    function showToast(msg) {
-        toastEl.innerText = msg;
-        toastEl.style.opacity = '1';
-        clearTimeout(toastTimeout);
-        toastTimeout = setTimeout(() => { toastEl.style.opacity = '0'; }, 2400);
+sc.background = new T.Color(0x7dd3fc);
+cam.position.set(50, 40, 60);
+ren.setSize(innerWidth, innerHeight);
+document.body.append(ren.domElement);
+
+let l1 = new T.HemisphereLight(0xffffff, 0x3f6212, .9),
+  l2 = new T.DirectionalLight(0xffffff, 1.2);
+l2.position.set(50, 90, 40);
+sc.add(l1, l2, tg, pg);
+
+let gnd = new T.Mesh(new T.PlaneGeometry(800, 800), new T.MeshStandardMaterial({ color: 0x4d7c0f }));
+gnd.rotation.x = -1.5708;
+sc.add(gnd, new T.GridHelper(400, 40, 0x365314, 0x3f6212));
+
+let pay = v => { money += v; $('m').textContent = '$' + money },
+  cars = [0, 1, 2].map(i => {
+    let c = new T.Mesh(new T.BoxGeometry(1.5, .8, 2), new T.MeshStandardMaterial({ color: i ? 0x38bdf8 : 0xfacc15 }));
+    sc.add(c);
+    return c;
+  });
+
+let build = () => {
+  tg.clear();
+  if (nodes.length < 2) return;
+  curve = new T.CatmullRomCurve3(nodes.map(n => n.p));
+  len = curve.getLength();
+  let n = Math.max(40, len | 0), lp = [], rp = [];
+  for (let i = 0; i <= n; i++) {
+    let t = i / n, p = curve.getPointAt(t), tn = curve.getTangentAt(t),
+      f = t * (nodes.length - 1), i0 = f | 0,
+      u = nodes[i0].u.clone().lerp(nodes[Math.min(nodes.length - 1, i0 + 1)].u, f - i0).normalize(),
+      r = new T.Vector3().crossVectors(tn, u).normalize();
+    lp.push(p.clone().addScaledVector(r, -.8));
+    rp.push(p.clone().addScaledVector(r, .8));
+    if (i % 8 == 0 && u.y > .3 && p.y > 1) {
+      let pl = new T.Mesh(new T.CylinderGeometry(.2, .3, p.y, 6), new T.MeshStandardMaterial({ color: 0x475569 }));
+      pl.position.set(p.x, p.y / 2, p.z);
+      tg.add(pl);
     }
-
-    function addMoney(amount, reason = '') {
-        money += amount;
-        moneyEl.innerText = `$${Math.floor(money)}`;
-        if (reason) showToast(`+$${amount} (${reason})`);
+    if (nodes[i0].m == 'st' && i % 12 == 0) {
+      let st = new T.Mesh(new T.BoxGeometry(6, .3, 8), new T.MeshStandardMaterial({ color: 0x92400e }));
+      st.position.copy(p).addScaledVector(u, -.3);
+      tg.add(st);
     }
+  }
+  [lp, rp].forEach(pts => tg.add(new T.Mesh(
+    new T.TubeGeometry(new T.CatmullRomCurve3(pts), n, .12, 6, 0),
+    new T.MeshStandardMaterial({ color: 0xe11d48 })
+  )));
+};
 
-    // --- SCENE & RENDERER ---
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x7dd3fc);
-    scene.fog = new THREE.FogExp2(0x7dd3fc, 0.002);
-
-    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(70, 50, 80);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    document.body.appendChild(renderer.domElement);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI / 2 - 0.02;
-
-    // --- LIGHTING & NIGHT STARS ---
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3f6212, 0.85);
-    scene.add(hemiLight);
-
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
-    dirLight.position.set(80, 140, 60);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 2048;
-    dirLight.shadow.mapSize.height = 2048;
-    const d = 150;
-    dirLight.shadow.camera.left = -d;
-    dirLight.shadow.camera.right = d;
-    dirLight.shadow.camera.top = d;
-    dirLight.shadow.camera.bottom = -d;
-    scene.add(dirLight);
-
-    // Night Sky Stars
-    const starGeo = new THREE.BufferGeometry();
-    const starCoords = [];
-    for (let i = 0; i < 600; i++) {
-        starCoords.push((Math.random() - 0.5) * 800, 120 + Math.random() * 250, (Math.random() - 0.5) * 800);
+let add = t => {
+  if (!nodes.length) {
+    cp.set(0, 5, 30); cdv.set(0, 0, -1);
+    nodes.push({ p: cp.clone(), u: new T.Vector3(0, 1, 0), m: 'st' });
+  }
+  let u = new T.Vector3(0, 1, 0), r = new T.Vector3().crossVectors(cdv, u).normalize();
+  if (t == 'lp') {
+    cdv.y = 0; cdv.normalize();
+    let o = cp.clone(), f = cdv.clone();
+    for (let i = 1; i <= 10; i++) {
+      let a = i / 10 * 6.283,
+        p = o.clone().addScaledVector(f, Math.sin(a) * 12).addScaledVector(u, 12 - Math.cos(a) * 12).addScaledVector(r, i * .4),
+        uv = f.clone().multiplyScalar(-Math.sin(a)).addScaledVector(u, Math.cos(a)).normalize();
+      nodes.push({ p, u: uv, m: i < 3 ? 'bs' : 'no' });
+      cp.copy(p);
     }
-    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starCoords, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5 }));
-    stars.visible = false;
-    scene.add(stars);
+  } else {
+    if (t == 'up' || t == 'ch') cdv.y = Math.min(.7, cdv.y + .3);
+    if (t == 'dn') cdv.y = Math.max(-.7, cdv.y - .3);
+    if (t == 'lt' || t == 'rt') cdv.applyAxisAngle(u, t == 'lt' ? .5 : -.5);
+    if (t == 'st') cdv.y = 0;
+    cdv.normalize();
+    cp.addScaledVector(cdv, 12);
+    if (cp.y < 3) { cp.y = 3; cdv.y = 0; cdv.normalize(); }
+    nodes.push({ p: cp.clone(), u, m: t });
+  }
+  build();
+};
 
-    const nightLights = [];
+let reset = () => { dist = 8; spd = 14; wait = 1 },
+  preset = () => { nodes = []; ['st', 'ch', 'ch', 'ch', 'up', 'dn', 'dn', 'bs', 'lp', 'lt', 'lt', 'st'].forEach(add); reset() },
+  wheel = (x, z) => {
+    let g = new T.Group(),
+      w = new T.Mesh(new T.TorusGeometry(12, .4, 8, 24), new T.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: .4 }));
+    w.position.y = 14; g.add(w); g.position.set(x, 0, z); pg.add(g); wheels.push(w);
+  },
+  food = (x, z) => {
+    let b = new T.Mesh(new T.BoxGeometry(4, 3.5, 4), new T.MeshStandardMaterial({ color: 0xfacc15 }));
+    b.position.set(x, 1.75, z); pg.add(b);
+  };
 
-    window.toggleDayNight = function() {
-        isNight = !isNight;
-        const btn = document.getElementById('btn-time');
-        if (isNight) {
-            btn.innerText = '☀️ Day';
-            scene.background.setHex(0x090d16);
-            scene.fog.color.setHex(0x090d16);
-            hemiLight.intensity = 0.25;
-            dirLight.intensity = 0.18;
-            dirLight.color.setHex(0x6366f1);
-            stars.visible = true;
-        } else {
-            btn.innerText = '🌙 Night';
-            scene.background.setHex(0x7dd3fc);
-            scene.fog.color.setHex(0x7dd3fc);
-            hemiLight.intensity = 0.85;
-            dirLight.intensity = 1.4;
-            dirLight.color.setHex(0xfffbeb);
-            stars.visible = false;
-        }
-        nightLights.forEach(item => {
-            if (item.isLight) item.visible = isNight;
-            if (item.material && item.material.emissiveIntensity !== undefined) {
-                item.material.emissiveIntensity = isNight ? 1.2 : 0.15;
-            }
-        });
-    };
+$('dn').onclick = () => { night = !night; sc.background.setHex(night ? 0x090d16 : 0x7dd3fc); l1.intensity = night ? .25 : .9; l2.intensity = night ? .2 : 1.2 };
+$('pv').onclick = () => { pov = !pov; ctl.enabled = !pov };
+$('go').onclick = reset;
+$('pr').onclick = preset;
+$('cl').onclick = () => { nodes = []; tg.clear(); curve = 0 };
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => add(b.dataset.t));
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => place = b.dataset.p);
 
-    // --- PARK TERRAIN, LAKE, PATHWAYS & MOUNTAINS ---
-    const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(1200, 1200),
-        new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+let rc = new T.Raycaster(), pt = new T.Vector2();
+ren.domElement.onclick = e => {
+  if (!place) return;
+  let cost = place == 'w' ? 200 : 80;
+  if (money < cost) return;
+  pt.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  rc.setFromCamera(pt, cam);
+  let h = rc.intersectObject(gnd)[0];
+  if (h) { place == 'w' ? wheel(h.point.x, h.point.z) : food(h.point.x, h.point.z); pay(-cost); place = 0; }
+};
 
-    const gridHelper = new THREE.GridHelper(600, 60, 0x365314, 0x3f6212);
-    gridHelper.position.y = 0.03;
-    scene.add(gridHelper);
+setInterval(() => pay(wheels.length * 20 + pg.children.length * 5), 4000);
+wheel(28, -8); food(16, 12); preset();
 
-    // Park Plaza & Walkway
-    const plaza = new THREE.Mesh(
-        new THREE.RingGeometry(18, 52, 32),
-        new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85 })
-    );
-    plaza.rotation.x = -Math.PI / 2;
-    plaza.position.set(25, 0.05, 15);
-    plaza.receiveShadow = true;
-    scene.add(plaza);
-
-    // Scenic Lake
-    const lake = new THREE.Mesh(
-        new THREE.CircleGeometry(32, 32),
-        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.15, metalness: 0.6 })
-    );
-    lake.rotation.x = -Math.PI / 2;
-    lake.position.set(-55, 0.06, -20);
-    scene.add(lake);
-
-    function buildEnvironment() {
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
-        const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
-        const mountainMat = new THREE.MeshStandardMaterial({ color: 0x64748b, flatShading: true });
-
-        for (let i = 0; i < 85; i++) {
-            const angle = Math.random() * Math.PI * 2;
-            const dist = 65 + Math.random() * 210;
-            const x = Math.cos(angle) * dist;
-            const z = Math.sin(angle) * dist;
-            if (Math.hypot(x + 55, z + 20) < 36) continue;
-
-            const tree = new THREE.Group();
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 3, 6), trunkMat);
-            trunk.position.y = 1.5;
-            trunk.castShadow = true;
-            const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.8, 7, 7), leafMat);
-            leaves.position.y = 5.5;
-            leaves.castShadow = true;
-            tree.add(trunk, leaves);
-            tree.position.set(x, 0, z);
-            const s = 0.8 + Math.random() * 0.8;
-            tree.scale.set(s, s, s);
-            scene.add(tree);
-        }
-
-        for (let i = 0; i < 18; i++) {
-            const angle = (i / 18) * Math.PI * 2;
-            const dist = 290 + Math.random() * 50;
-            const radius = 40 + Math.random() * 35;
-            const height = 55 + Math.random() * 70;
-            const mtn = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 6), mountainMat);
-            mtn.position.set(Math.cos(angle) * dist, height / 2 - 2, Math.sin(angle) * dist);
-            scene.add(mtn);
-        }
+let clk = new T.Clock();
+(function loop() {
+  requestAnimationFrame(loop);
+  let dt = Math.min(clk.getDelta(), .05);
+  wheels.forEach(w => w.rotation.z += .4 * dt);
+  if (curve && len > 8) {
+    let f = d => {
+      let t = Math.max(0, Math.min(1, d / len)), p = curve.getPointAt(t), tn = curve.getTangentAt(t),
+        fi = t * (nodes.length - 1), i0 = fi | 0,
+        u = nodes[i0].u.clone().lerp(nodes[Math.min(nodes.length - 1, i0 + 1)].u, fi - i0).normalize(),
+        r = new T.Vector3().crossVectors(tn, u).normalize();
+      return { p, tn, r, u: new T.Vector3().crossVectors(r, tn).normalize(), m: nodes[i0].m };
+    }, ld = f(dist);
+    if (cd > 0) cd -= dt;
+    if (ld.m == 'st' && cd <= 0 && dist > 20) { wait = 1.2; cd = 5; pay(35); }
+    if (wait > 0) wait -= dt;
+    else {
+      spd -= ld.tn.y * 26 * dt;
+      if (ld.m == 'ch') spd = Math.max(spd, 14);
+      if (ld.m == 'bs' && spd < 45) spd += 35 * dt;
+      spd *= 1 - .06 * dt;
+      if (spd < 8 && ld.tn.y > -.1) spd = 8;
+      dist += spd * dt;
+      if (dist >= len - 1) { pay(35); reset(); }
     }
-    buildEnvironment();
-
-    // --- PLACEABLE PARK RIDES, FOOD STANDS & FERRIS WHEELS ---
-    const parkPropsGroup = new THREE.Group();
-    scene.add(parkPropsGroup);
-    const ferrisWheels = [];
-    const foodStands = [];
-
-    const ITEM_COSTS = { ferris: 250, burger: 100, icecream: 80, tree: 20 };
-
-    // Placement Cursor Ring
-    const placementRing = new THREE.Mesh(
-        new THREE.RingGeometry(3.2, 4.0, 32),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
-    );
-    placementRing.rotation.x = -Math.PI / 2;
-    placementRing.position.y = 0.15;
-    placementRing.visible = false;
-    scene.add(placementRing);
-
-    window.selectPlaceItem = function(type) {
-        if (selectedPlaceType === type) {
-            selectedPlaceType = null;
-            placementRing.visible = false;
-        } else {
-            selectedPlaceType = type;
-            placementRing.visible = true;
-            showToast(`Click anywhere on the grass to place ${type.toUpperCase()} ($${ITEM_COSTS[type]})`);
-        }
-        ['ferris', 'burger', 'icecream', 'tree'].forEach(t => {
-            document.getElementById(`place-${t}`).classList.toggle('placing', selectedPlaceType === t);
-        });
-    };
-
-    function spawnFerrisWheel(x, z) {
-        const group = new THREE.Group();
-        group.position.set(x, 0, z);
-
-        const legMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6 });
-        [-3.5, 3.5].forEach(zOff => {
-            const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 24, 8), legMat);
-            leg1.position.set(-5, 11, zOff);
-            leg1.rotation.z = -0.22;
-            const leg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 24, 8), legMat);
-            leg2.position.set(5, 11, zOff);
-            leg2.rotation.z = 0.22;
-            group.add(leg1, leg2);
-        });
-
-        const wheel = new THREE.Group();
-        wheel.position.set(0, 21, 0);
-
-        const rimMat = new THREE.MeshStandardMaterial({
-            color: 0xf43f5e,
-            emissive: 0xf43f5e,
-            emissiveIntensity: isNight ? 1.2 : 0.15
-        });
-        nightLights.push({ material: rimMat });
-
-        [-2.2, 2.2].forEach(zOff => {
-            const rim = new THREE.Mesh(new THREE.TorusGeometry(16, 0.35, 8, 32), rimMat);
-            rim.position.z = zOff;
-            wheel.add(rim);
-        });
-
-        const cabinColors = [0xfacc15, 0x38bdf8, 0xa855f7, 0x4ade80];
-        const cabins = [];
-        for (let i = 0; i < 12; i++) {
-            const angle = (i / 12) * Math.PI * 2;
-            const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 32, 6), legMat);
-            spoke.rotation.z = angle;
-            wheel.add(spoke);
-
-            const cabin = new THREE.Mesh(
-                new THREE.BoxGeometry(2.4, 2.2, 3.2),
-                new THREE.MeshStandardMaterial({ color: cabinColors[i % cabinColors.length] })
-            );
-            cabin.position.set(Math.cos(angle) * 16, Math.sin(angle) * 16, 0);
-            cabin.castShadow = true;
-            wheel.add(cabin);
-            cabins.push(cabin);
-        }
-
-        const wheelLight = new THREE.PointLight(0xf43f5e, 18, 45);
-        wheelLight.position.set(0, 21, 0);
-        wheelLight.visible = isNight;
-        nightLights.push(wheelLight);
-
-        group.add(wheel, wheelLight);
-        parkPropsGroup.add(group);
-        ferrisWheels.push({ wheel, cabins, pos: new THREE.Vector3(x, 0, z) });
-    }
-
-    function spawnFoodStand(x, z, type) {
-        const group = new THREE.Group();
-        group.position.set(x, 0, z);
-
-        const isBurger = type === 'burger';
-        const baseColor = isBurger ? 0xdc2626 : 0x0284c7;
-        const roofColor = isBurger ? 0xfacc15 : 0xf472b6;
-
-        const booth = new THREE.Mesh(
-            new THREE.BoxGeometry(5, 4, 4.5),
-            new THREE.MeshStandardMaterial({ color: baseColor })
-        );
-        booth.position.y = 2;
-        booth.castShadow = true;
-
-        const counter = new THREE.Mesh(
-            new THREE.BoxGeometry(3.6, 1.2, 0.6),
-            new THREE.MeshStandardMaterial({ color: 0xf8fafc })
-        );
-        counter.position.set(0, 1.6, 2.3);
-
-        const roof = new THREE.Mesh(
-            new THREE.ConeGeometry(4.2, 2.2, 4),
-            new THREE.MeshStandardMaterial({ color: roofColor })
-        );
-        roof.position.y = 5.1;
-        roof.rotation.y = Math.PI / 4;
-
-        const signMat = new THREE.MeshStandardMaterial({
-            color: roofColor,
-            emissive: roofColor,
-            emissiveIntensity: isNight ? 1.2 : 0.2
-        });
-        nightLights.push({ material: signMat });
-
-        const signProp = isBurger
-            ? new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.9, 12), signMat)
-            : new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 12), signMat);
-        signProp.position.y = 6.8;
-
-        const lamp = new THREE.PointLight(roofColor, 10, 22);
-        lamp.position.set(0, 4.5, 3);
-        lamp.visible = isNight;
-        nightLights.push(lamp);
-
-        group.add(booth, counter, roof, signProp, lamp);
-        parkPropsGroup.add(group);
-        foodStands.push({ pos: new THREE.Vector3(x, 0, z), type });
-    }
-
-    function spawnTreeProp(x, z) {
-        const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 3, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-        trunk.position.y = 1.5;
-        const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.8, 7, 7), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
-        leaves.position.y = 5.5;
-        tree.add(trunk, leaves);
-        tree.position.set(x, 0, z);
-        parkPropsGroup.add(tree);
-    }
-
-    // Raycaster for preview ring and grass placement
-    const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2();
-    let pointerDownPos = { x: 0, y: 0 };
-
-    renderer.domElement.addEventListener('pointermove', (e) => {
-        if (!selectedPlaceType) return;
-        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-        raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObject(ground);
-        if (hits.length > 0) {
-            placementRing.position.x = hits[0].point.x;
-            placementRing.position.z = hits[0].point.z;
-        }
+    cars.forEach((c, i) => {
+      let fr = f(Math.max(.5, dist - i * 2.4));
+      c.position.copy(fr.p).addScaledVector(fr.u, .5);
+      c.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(fr.r, fr.u, fr.tn.clone().negate()));
     });
-
-    renderer.domElement.addEventListener('pointerdown', (e) => {
-        pointerDownPos = { x: e.clientX, y: e.clientY };
-    });
-
-    renderer.domElement.addEventListener('pointerup', (e) => {
-        if (!selectedPlaceType) return;
-        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
-
-        const cost = ITEM_COSTS[selectedPlaceType];
-        if (money < cost) {
-            showToast(`Not enough cash! Need $${cost}`);
-            return;
-        }
-
-        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-        raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObject(ground);
-
-        if (hits.length > 0) {
-            const pt = hits[0].point;
-            if (selectedPlaceType === 'ferris') spawnFerrisWheel(pt.x, pt.z);
-            else if (selectedPlaceType === 'burger' || selectedPlaceType === 'icecream') spawnFoodStand(pt.x, pt.z, selectedPlaceType);
-            else if (selectedPlaceType === 'tree') spawnTreeProp(pt.x, pt.z);
-
-            addMoney(-cost);
-            guestCount += selectedPlaceType === 'ferris' ? 8 : 3;
-            guestsEl.innerText = guestCount;
-            showToast(`Built ${selectedPlaceType}! (+Guests)`);
-            selectPlaceItem(selectedPlaceType);
-        }
-    });
-
-    // --- WALKING PARK GUESTS ---
-    const guestsGroup = new THREE.Group();
-    scene.add(guestsGroup);
-    const guestActors = [];
-    const shirtColors = [0xef4444, 0x3b82f6, 0xeab308, 0xa855f7, 0xec4899, 0x14b8a6];
-
-    for (let i = 0; i < 24; i++) {
-        const g = new THREE.Group();
-        const body = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.35, 0.8, 4, 8),
-            new THREE.MeshStandardMaterial({ color: shirtColors[i % shirtColors.length] })
-        );
-        body.position.y = 0.75;
-        const head = new THREE.Mesh(
-            new THREE.SphereGeometry(0.28, 8, 8),
-            new THREE.MeshStandardMaterial({ color: 0xfde68a })
-        );
-        head.position.y = 1.55;
-        g.add(body, head);
-
-        const angle = Math.random() * Math.PI * 2;
-        const rad = 20 + Math.random() * 28;
-        g.position.set(25 + Math.cos(angle) * rad, 0, 15 + Math.sin(angle) * rad);
-        guestsGroup.add(g);
-        guestActors.push({ mesh: g, angle, rad, speed: 0.15 + Math.random() * 0.25 });
-    }
-
-    // --- COASTER TRACK DATA & 3D BUILDER ---
-    let nodes = [];
-    let trackGroup = new THREE.Group();
-    scene.add(trackGroup);
-    let curve = null;
-    let totalTrackLength = 1;
-
-    let cursorPos = new THREE.Vector3(-15, 6, 40);
-    let cursorDir = new THREE.Vector3(0, 0, -1);
-    let cursorUp = new THREE.Vector3(0, 1, 0);
-
-    function buildStationPlatform(pt, right, up, tangent) {
-        const stationGroup = new THREE.Group();
-        stationGroup.position.copy(pt);
-        const rotMatrix = new THREE.Matrix4().makeBasis(right, up, tangent.clone().negate());
-        stationGroup.quaternion.setFromRotationMatrix(rotMatrix);
-
-        const deck = new THREE.Mesh(
-            new THREE.BoxGeometry(7.5, 0.4, 14),
-            new THREE.MeshStandardMaterial({ color: 0x92400e })
-        );
-        deck.position.set(0, -0.35, 0);
-        deck.receiveShadow = true;
-
-        const roof = new THREE.Mesh(
-            new THREE.BoxGeometry(8.2, 0.45, 14.5),
-            new THREE.MeshStandardMaterial({ color: 0xb91c1c })
-        );
-        roof.position.set(0, 4.4, 0);
-        roof.castShadow = true;
-
-        const pillarMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
-        [[-3.4, -6], [3.4, -6], [-3.4, 6], [3.4, 6]].forEach(([px, pz]) => {
-            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 4.6, 8), pillarMat);
-            post.position.set(px, 2.1, pz);
-            stationGroup.add(post);
-        });
-
-        const stLight = new THREE.PointLight(0xfef08a, 12, 25);
-        stLight.position.set(0, 3.8, 0);
-        stLight.visible = isNight;
-        nightLights.push(stLight);
-
-        stationGroup.add(deck, roof, stLight);
-        trackGroup.add(stationGroup);
-    }
-
-    function rebuildTrackMesh() {
-        while (trackGroup.children.length > 0) trackGroup.remove(trackGroup.children[0]);
-        if (nodes.length < 2) return;
-
-        const points = nodes.map(n => n.pos);
-        curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.5);
-        totalTrackLength = curve.getLength();
-
-        const divisions = Math.max(45, Math.floor(totalTrackLength * 1.4));
-        const leftRailPts = [];
-        const rightRailPts = [];
-        const spinePts = [];
-
-        const tieGeo = new THREE.BoxGeometry(2.4, 0.18, 0.35);
-        const normalTieMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
-        const boostTieMat = new THREE.MeshStandardMaterial({ color: 0x00f5d4, emissive: 0x00bbf9, emissiveIntensity: 0.7 });
-        const chainTieMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.4 });
-        const stationTieMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
-        const supportMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 });
-
-        let stationBuiltAtNode = -1;
-
-        for (let i = 0; i <= divisions; i++) {
-            const t = i / divisions;
-            const pt = curve.getPointAt(t);
-            const tangent = curve.getTangentAt(t).normalize();
-
-            const nodeFloatIdx = t * (nodes.length - 1);
-            const idx0 = Math.floor(nodeFloatIdx);
-            const idx1 = Math.min(nodes.length - 1, idx0 + 1);
-            const alpha = nodeFloatIdx - idx0;
-            const rawUp = new THREE.Vector3().lerpVectors(nodes[idx0].up, nodes[idx1].up, alpha).normalize();
-
-            const right = new THREE.Vector3().crossVectors(tangent, rawUp).normalize();
-            const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
-
-            leftRailPts.push(pt.clone().addScaledVector(right, -0.95));
-            rightRailPts.push(pt.clone().addScaledVector(right, 0.95));
-            spinePts.push(pt.clone().addScaledVector(up, -0.55));
-
-            const mode = nodes[idx0].mode;
-
-            if (mode === 'station' && stationBuiltAtNode !== idx0) {
-                stationBuiltAtNode = idx0;
-                buildStationPlatform(pt, right, up, tangent);
-            }
-
-            if (i % 2 === 0) {
-                let mat = normalTieMat;
-                if (mode === 'boost') mat = boostTieMat;
-                else if (mode === 'chain') mat = chainTieMat;
-                else if (mode === 'station') mat = stationTieMat;
-
-                const tie = new THREE.Mesh(tieGeo, mat);
-                tie.position.copy(pt).addScaledVector(up, -0.15);
-                const rotMatrix = new THREE.Matrix4().makeBasis(right, up, tangent.clone().negate());
-                tie.quaternion.setFromRotationMatrix(rotMatrix);
-                tie.castShadow = true;
-                trackGroup.add(tie);
-            }
-
-            if (i % 10 === 0 && up.y > 0.3 && pt.y > 2) {
-                const pillarHeight = pt.y - 0.5;
-                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, pillarHeight, 8), supportMat);
-                pillar.position.set(pt.x, pillarHeight / 2, pt.z);
-                pillar.castShadow = true;
-                pillar.receiveShadow = true;
-                trackGroup.add(pillar);
-            }
-        }
-
-        const railMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.6, roughness: 0.25 });
-        const spineMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness: 0.4, roughness: 0.4 });
-
-        const leftMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftRailPts), divisions, 0.14, 8, false), railMat);
-        const rightMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightRailPts), divisions, 0.14, 8, false), railMat);
-        const spineMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spinePts), divisions, 0.28, 8, false), spineMat);
-
-        leftMesh.castShadow = true;
-        rightMesh.castShadow = true;
-        spineMesh.castShadow = true;
-        trackGroup.add(leftMesh, rightMesh, spineMesh);
-
-        const loops = nodes.filter(n => n.up.y < -0.5).length;
-        const maxH = Math.max(...nodes.map(n => n.pos.y));
-        exciteEl.innerText = loops > 0 && maxH > 22 ? 'Extreme!' : (maxH > 15 ? 'High' : 'Medium');
-    }
-
-    // --- FREE TRACK PIECE BUILDER ---
-    window.addPiece = function(type) {
-        if (nodes.length === 0) {
-            cursorPos.set(-15, 6, 40);
-            cursorDir.set(0, 0, -1);
-            cursorUp.set(0, 1, 0);
-            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), mode: 'station', groupSize: 1 });
-        }
-
-        const stepLen = 12;
-
-        if (type === 'station') {
-            cursorDir.y = 0;
-            cursorDir.normalize();
-            cursorUp.set(0, 1, 0);
-            cursorPos.addScaledVector(cursorDir, 14);
-            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), mode: 'station', groupSize: 1 });
-        }
-        else if (type === 'straight' || type === 'boost') {
-            cursorPos.addScaledVector(cursorDir, stepLen);
-            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), mode: type, groupSize: 1 });
-        }
-        else if (type === 'chain') {
-            cursorDir.y = Math.min(0.65, Math.max(0.32, cursorDir.y + 0.25));
-            cursorDir.normalize();
-            cursorPos.addScaledVector(cursorDir, stepLen);
-            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), mode: 'chain', groupSize: 1 });
-        }
-        else if (type === 'up') {
-            cursorDir.y = Math.min(0.75, cursorDir.y + 0.35);
-            cursorDir.normalize();
-            cursorPos.addScaledVector(cursorDir, stepLen);
-            cursorPos.y = Math.max(2, cursorPos.y);
-            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), mode: 'normal', groupSize: 1 });
-        }
-        else if (type === 'down') {
-            cursorDir.y = Math.max(-0.75, cursorDir.y - 0.35);
-            cursorDir.normalize();
-            cursorPos.addScaledVector(cursorDir, stepLen);
-            if (cursorPos.y < 3) {
-                cursorPos.y = 3;
-                cursorDir.y = 0;
-                cursorDir.normalize();
-            }
-            nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), mode: 'normal', groupSize: 1 });
-        }
-        else if (type === 'left' || type === 'right') {
-            const turnAngle = (type === 'left' ? 1 : -1) * (Math.PI / 5);
-            const bankAngle = (type === 'left' ? -1 : 1) * 0.45;
-            for (let i = 0; i < 2; i++) {
-                cursorDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle / 2).normalize();
-                cursorPos.addScaledVector(cursorDir, stepLen * 0.85);
-                const right = new THREE.Vector3().crossVectors(cursorDir, new THREE.Vector3(0, 1, 0)).normalize();
-                const bankedUp = new THREE.Vector3(0, 1, 0).addScaledVector(right, Math.sin(bankAngle)).normalize();
-                nodes.push({ pos: cursorPos.clone(), up: bankedUp, mode: 'normal', groupSize: 2 });
-            }
-            cursorUp.set(0, 1, 0);
-        }
-        else if (type === 'loop') {
-            cursorDir.y = 0;
-            cursorDir.normalize();
-            cursorUp.set(0, 1, 0);
-
-            const radius = 14;
-            const steps = 12;
-            const right = new THREE.Vector3().crossVectors(cursorDir, cursorUp).normalize();
-            const startPos = cursorPos.clone();
-            const forwardDir = cursorDir.clone();
-
-            for (let i = 1; i <= steps; i++) {
-                const theta = (i / steps) * Math.PI * 2;
-                const lateralOffset = (i / steps) * 4.5;
-                const pos = startPos.clone()
-                    .addScaledVector(forwardDir, Math.sin(theta) * radius)
-                    .addScaledVector(new THREE.Vector3(0, 1, 0), radius - Math.cos(theta) * radius)
-                    .addScaledVector(right, lateralOffset);
-
-                const upVec = new THREE.Vector3()
-                    .addScaledVector(forwardDir, -Math.sin(theta))
-                    .addScaledVector(new THREE.Vector3(0, 1, 0), Math.cos(theta))
-                    .normalize();
-
-                nodes.push({ pos, up: upVec, mode: i <= 2 ? 'boost' : 'normal', groupSize: steps });
-                cursorPos.copy(pos);
-            }
-            cursorUp.set(0, 1, 0);
-        }
-        else if (type === 'corkscrew') {
-            cursorDir.y = 0;
-            cursorDir.normalize();
-            const radius = 8;
-            const steps = 12;
-            const forwardDir = cursorDir.clone();
-            const right = new THREE.Vector3().crossVectors(forwardDir, new THREE.Vector3(0, 1, 0)).normalize();
-            const startPos = cursorPos.clone();
-
-            for (let i = 1; i <= steps; i++) {
-                const theta = (i / steps) * Math.PI * 2;
-                const pos = startPos.clone()
-                    .addScaledVector(forwardDir, (i / steps) * 38)
-                    .addScaledVector(right, radius - Math.cos(theta) * radius)
-                    .addScaledVector(new THREE.Vector3(0, 1, 0), Math.sin(theta) * radius);
-
-                const upVec = right.clone()
-                    .multiplyScalar(Math.cos(theta))
-                    .addScaledVector(new THREE.Vector3(0, 1, 0), -Math.sin(theta + Math.PI / 2))
-                    .normalize();
-
-                nodes.push({ pos, up: upVec, mode: 'normal', groupSize: steps });
-                cursorPos.copy(pos);
-            }
-            cursorUp.set(0, 1, 0);
-        }
-
-        rebuildTrackMesh();
-    };
-
-    window.undoNode = function() {
-        if (nodes.length <= 1) return;
-        const count = nodes[nodes.length - 1].groupSize || 1;
-        for (let i = 0; i < count && nodes.length > 1; i++) nodes.pop();
-        const last = nodes[nodes.length - 1];
-        cursorPos.copy(last.pos);
-        cursorUp.copy(last.up);
-        rebuildTrackMesh();
-    };
-
-    window.clearAll = function() {
-        nodes = [];
-        while (trackGroup.children.length > 0) trackGroup.remove(trackGroup.children[0]);
-        curve = null;
-        trainDistance = 0;
-        trainSpeed = 0;
-    };
-
-    window.loadPreset = function() {
-        clearAll();
-        addPiece('station');
-        addPiece('chain');
-        addPiece('chain');
-        addPiece('chain');
-        addPiece('chain');
-        addPiece('straight');
-        addPiece('down');
-        addPiece('down');
-        addPiece('down');
-        addPiece('boost');
-        addPiece('loop');
-        addPiece('straight');
-        addPiece('left');
-        addPiece('left');
-        addPiece('boost');
-        addPiece('corkscrew');
-        addPiece('right');
-        addPiece('right');
-        addPiece('station');
-        resetTrain();
-    };
-
-    // --- 3D COASTER TRAIN WITH HEADLIGHTS ---
-    const trainGroup = new THREE.Group();
-    scene.add(trainGroup);
-
-    const NUM_CARS = 4;
-    const CAR_GAP = 2.6;
-    const cars = [];
-
-    for (let i = 0; i < NUM_CARS; i++) {
-        const car = new THREE.Group();
-        const bodyMat = new THREE.MeshStandardMaterial({
-            color: i === 0 ? 0xfacc15 : 0x38bdf8,
-            metalness: 0.4,
-            roughness: 0.2
-        });
-        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 2.2), bodyMat);
-        chassis.position.y = 0.55;
-        chassis.castShadow = true;
-
-        if (i === 0) {
-            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.2, 8), bodyMat);
-            nose.rotation.x = -Math.PI / 2;
-            nose.position.set(0, 0.55, -1.6);
-            car.add(nose);
-
-            const headLight = new THREE.SpotLight(0xffffff, 45, 70, Math.PI / 5, 0.4);
-            headLight.position.set(0, 0.8, -1.8);
-            const target = new THREE.Object3D();
-            target.position.set(0, 0.2, -15);
-            car.add(headLight, target);
-            headLight.target = target;
-            headLight.visible = isNight;
-            nightLights.push(headLight);
-        }
-
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-        seat.position.y = 0.85;
-
-        car.add(chassis, seat);
-        trainGroup.add(car);
-        cars.push(car);
-    }
-
-    let trainDistance = 0;
-    let trainSpeed = 16;
-    let isPovCamera = false;
-    let passedStationCooldown = 0;
-
-    window.resetTrain = function() {
-        trainDistance = NUM_CARS * CAR_GAP + 2;
-        trainSpeed = 14;
-        stationWaitTimer = 1.2;
-    };
-
-    window.toggleCamera = function() {
-        isPovCamera = !isPovCamera;
-        const btn = document.getElementById('btn-cam');
-        btn.classList.toggle('active', isPovCamera);
-        btn.innerText = isPovCamera ? '🌍 Orbit View' : '🎥 Ride POV';
-        controls.enabled = !isPovCamera;
-    };
-
-    function getFrameAtDistance(dist) {
-        const t = Math.max(0, Math.min(1, dist / totalTrackLength));
-        const pos = curve.getPointAt(t);
-        const tangent = curve.getTangentAt(t).normalize();
-
-        const nodeFloatIdx = t * (nodes.length - 1);
-        const idx0 = Math.floor(nodeFloatIdx);
-        const idx1 = Math.min(nodes.length - 1, idx0 + 1);
-        const alpha = nodeFloatIdx - idx0;
-        const rawUp = new THREE.Vector3().lerpVectors(nodes[idx0].up, nodes[idx1].up, alpha).normalize();
-
-        const right = new THREE.Vector3().crossVectors(tangent, rawUp).normalize();
-        const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
-        const mode = nodes[idx0].mode;
-
-        return { pos, tangent, right, up, mode };
-    }
-
-    // --- MAIN SIMULATION LOOP ---
-    const clock = new THREE.Clock();
-    const speedEl = document.getElementById('stat-speed');
-    const gForceEl = document.getElementById('stat-g');
-    let incomeTimer = 0;
-
-    function animate() {
-        requestAnimationFrame(animate);
-        const dt = Math.min(clock.getDelta(), 0.05);
-
-        ferrisWheels.forEach(fw => {
-            fw.wheel.rotation.z += 0.35 * dt;
-            fw.cabins.forEach(c => { c.rotation.z = -fw.wheel.rotation.z; });
-        });
-
-        guestActors.forEach(g => {
-            g.angle += g.speed * dt * 0.25;
-            g.mesh.position.x = 25 + Math.cos(g.angle) * g.rad;
-            g.mesh.position.z = 15 + Math.sin(g.angle) * g.rad;
-            g.mesh.position.y = Math.abs(Math.sin(g.angle * 18)) * 0.15;
-        });
-
-        incomeTimer += dt;
-        if (incomeTimer >= 4.0) {
-            incomeTimer = 0;
-            const shopProfit = foodStands.length * 12 + ferrisWheels.length * 30;
-            if (shopProfit > 0) addMoney(shopProfit);
-        }
-
-        if (curve && totalTrackLength > 10) {
-            const leadFrame = getFrameAtDistance(trainDistance);
-            if (passedStationCooldown > 0) passedStationCooldown -= dt;
-
-            if (leadFrame.mode === 'station' && passedStationCooldown <= 0 && trainDistance > 25) {
-                stationWaitTimer = 1.5;
-                passedStationCooldown = 6.0;
-                const ticketRevenue = Math.max(25, Math.round(totalTrackLength * 0.22));
-                addMoney(ticketRevenue, 'Coaster Riders');
-            }
-
-            if (stationWaitTimer > 0) {
-                stationWaitTimer -= dt;
-                trainSpeed = 0;
-            } else {
-                const GRAVITY = 28.0;
-                trainSpeed -= leadFrame.tangent.y * GRAVITY * dt;
-
-                if (leadFrame.mode === 'chain') {
-                    trainSpeed = Math.max(trainSpeed, 14.5);
-                } else if (leadFrame.mode === 'boost' && trainSpeed < 48) {
-                    trainSpeed += 38.0 * dt;
-                } else if (leadFrame.mode === 'station') {
-                    trainSpeed = Math.max(trainSpeed, 13.0);
-                }
-
-                trainSpeed *= (1 - 0.075 * dt);
-
-                if (trainSpeed < 8.5 && leadFrame.tangent.y > -0.1) {
-                    trainSpeed = 8.5;
-                }
-
-                trainDistance += trainSpeed * dt;
-
-                if (trainDistance >= totalTrackLength - 1) {
-                    const ticketRevenue = Math.max(25, Math.round(totalTrackLength * 0.22));
-                    addMoney(ticketRevenue, 'Ride Complete');
-                    resetTrain();
-                }
-            }
-
-            for (let i = 0; i < NUM_CARS; i++) {
-                const carDist = Math.max(0.5, trainDistance - i * CAR_GAP);
-                const frame = getFrameAtDistance(carDist);
-                const car = cars[i];
-                car.position.copy(frame.pos);
-                const rotMat = new THREE.Matrix4().makeBasis(frame.right, frame.up, frame.tangent.clone().negate());
-                car.quaternion.setFromRotationMatrix(rotMat);
-            }
-
-            if (isPovCamera) {
-                const povOffset = leadFrame.up.clone().multiplyScalar(1.75).addScaledVector(leadFrame.tangent, 0.4);
-                camera.position.copy(leadFrame.pos).add(povOffset);
-                const lookTarget = leadFrame.pos.clone().addScaledVector(leadFrame.tangent, 12).addScaledVector(leadFrame.up, 1.2);
-                camera.up.copy(leadFrame.up);
-                camera.lookAt(lookTarget);
-            } else {
-                camera.up.set(0, 1, 0);
-                controls.update();
-            }
-
-            const mph = Math.round(trainSpeed * 2.2);
-            const gForce = Math.max(0.1, (leadFrame.up.y + (trainSpeed * trainSpeed) / 450)).toFixed(1);
-            speedEl.innerText = `${mph} mph`;
-            gForceEl.innerText = `${gForce} G`;
-        } else {
-            controls.update();
-        }
-
-        renderer.render(scene, camera);
-    }
-
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    spawnFerrisWheel(35, -10);
-    spawnFoodStand(18, 22, 'burger');
-    spawnFoodStand(32, 24, 'icecream');
-    loadPreset();
-    animate();
+    if (pov) {
+      cam.position.copy(ld.p).addScaledVector(ld.u, 1.6);
+      cam.up.copy(ld.u);
+      cam.lookAt(ld.p.clone().addScaledVector(ld.tn, 10));
+    } else { cam.up.set(0, 1, 0); ctl.update(); }
+  } else ctl.update();
+  ren.render(sc, cam);
+})();
 </script>
 </body>
 </html>
