@@ -12,6 +12,19 @@
             font-family: system-ui, -apple-system, sans-serif;
             user-select: none;
         }
+        #error-banner {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: #dc2626;
+            color: white;
+            padding: 12px 20px;
+            font-weight: bold;
+            z-index: 9999;
+            font-family: monospace;
+        }
         #ui {
             position: absolute;
             top: 12px;
@@ -19,7 +32,7 @@
             width: 310px;
             max-height: calc(100vh - 24px);
             overflow-y: auto;
-            background: rgba(15, 23, 42, 0.9);
+            background: rgba(15, 23, 42, 0.92);
             backdrop-filter: blur(10px);
             color: #fff;
             padding: 14px;
@@ -102,7 +115,7 @@
             top: 15px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(15, 23, 42, 0.9);
+            background: rgba(15, 23, 42, 0.92);
             color: #f8fafc;
             padding: 8px 16px;
             border-radius: 20px;
@@ -118,7 +131,7 @@
             position: absolute;
             bottom: 12px;
             right: 12px;
-            background: rgba(15, 23, 42, 0.8);
+            background: rgba(15, 23, 42, 0.85);
             color: #cbd5e1;
             padding: 7px 12px;
             border-radius: 8px;
@@ -127,6 +140,15 @@
             z-index: 10;
         }
     </style>
+
+    <script>
+        window.addEventListener('error', function(e) {
+            const banner = document.getElementById('error-banner');
+            banner.style.display = 'block';
+            banner.innerText = 'Error: ' + e.message;
+        });
+    </script>
+
     <script type="importmap">
         {
             "imports": {
@@ -138,6 +160,7 @@
 </head>
 <body>
 
+<div id="error-banner"></div>
 <div id="status-toast">Notice</div>
 
 <div id="ui">
@@ -278,7 +301,7 @@
     stars.visible = false;
     scene.add(stars);
 
-    const nightLights = []; // All point lights & glowing emissive meshes for night mode
+    const nightLights = [];
 
     window.toggleDayNight = function() {
         isNight = !isNight;
@@ -287,8 +310,8 @@
             btn.innerText = '☀️ Day';
             scene.background.setHex(0x090d16);
             scene.fog.color.setHex(0x090d16);
-            hemiLight.intensity = 0.22;
-            dirLight.intensity = 0.15;
+            hemiLight.intensity = 0.25;
+            dirLight.intensity = 0.18;
             dirLight.color.setHex(0x6366f1);
             stars.visible = true;
         } else {
@@ -317,13 +340,17 @@
     ground.receiveShadow = true;
     scene.add(ground);
 
+    const gridHelper = new THREE.GridHelper(600, 60, 0x365314, 0x3f6212);
+    gridHelper.position.y = 0.03;
+    scene.add(gridHelper);
+
     // Park Plaza & Walkway
     const plaza = new THREE.Mesh(
         new THREE.RingGeometry(18, 52, 32),
         new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85 })
     );
     plaza.rotation.x = -Math.PI / 2;
-    plaza.position.set(25, 0.04, 15);
+    plaza.position.set(25, 0.05, 15);
     plaza.receiveShadow = true;
     scene.add(plaza);
 
@@ -346,7 +373,7 @@
             const dist = 65 + Math.random() * 210;
             const x = Math.cos(angle) * dist;
             const z = Math.sin(angle) * dist;
-            if (Math.hypot(x + 55, z + 20) < 36) continue; // Keep out of lake
+            if (Math.hypot(x + 55, z + 20) < 36) continue;
 
             const tree = new THREE.Group();
             const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 3, 6), trunkMat);
@@ -377,16 +404,28 @@
     // --- PLACEABLE PARK RIDES, FOOD STANDS & FERRIS WHEELS ---
     const parkPropsGroup = new THREE.Group();
     scene.add(parkPropsGroup);
-    const ferrisWheels = []; // Store wheel rims to spin them in animate()
+    const ferrisWheels = [];
     const foodStands = [];
 
     const ITEM_COSTS = { ferris: 250, burger: 100, icecream: 80, tree: 20 };
 
+    // Placement Cursor Ring
+    const placementRing = new THREE.Mesh(
+        new THREE.RingGeometry(3.2, 4.0, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+    );
+    placementRing.rotation.x = -Math.PI / 2;
+    placementRing.position.y = 0.15;
+    placementRing.visible = false;
+    scene.add(placementRing);
+
     window.selectPlaceItem = function(type) {
         if (selectedPlaceType === type) {
             selectedPlaceType = null;
+            placementRing.visible = false;
         } else {
             selectedPlaceType = type;
+            placementRing.visible = true;
             showToast(`Click anywhere on the grass to place ${type.toUpperCase()} ($${ITEM_COSTS[type]})`);
         }
         ['ferris', 'burger', 'icecream', 'tree'].forEach(t => {
@@ -399,7 +438,6 @@
         group.position.set(x, 0, z);
 
         const legMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6 });
-        // A-frame support legs
         [-3.5, 3.5].forEach(zOff => {
             const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 24, 8), legMat);
             leg1.position.set(-5, 11, zOff);
@@ -410,7 +448,6 @@
             group.add(leg1, leg2);
         });
 
-        // Rotating Wheel Assembly
         const wheel = new THREE.Group();
         wheel.position.set(0, 21, 0);
 
@@ -419,7 +456,7 @@
             emissive: 0xf43f5e,
             emissiveIntensity: isNight ? 1.2 : 0.15
         });
-        nightLights.push(rimMat);
+        nightLights.push({ material: rimMat });
 
         [-2.2, 2.2].forEach(zOff => {
             const rim = new THREE.Mesh(new THREE.TorusGeometry(16, 0.35, 8, 32), rimMat);
@@ -427,7 +464,6 @@
             wheel.add(rim);
         });
 
-        // Spokes & Passenger Gondolas
         const cabinColors = [0xfacc15, 0x38bdf8, 0xa855f7, 0x4ade80];
         const cabins = [];
         for (let i = 0; i < 12; i++) {
@@ -471,14 +507,12 @@
         booth.position.y = 2;
         booth.castShadow = true;
 
-        // Counter window
         const counter = new THREE.Mesh(
             new THREE.BoxGeometry(3.6, 1.2, 0.6),
             new THREE.MeshStandardMaterial({ color: 0xf8fafc })
         );
         counter.position.set(0, 1.6, 2.3);
 
-        // Striped Awning / Giant Sign Prop
         const roof = new THREE.Mesh(
             new THREE.ConeGeometry(4.2, 2.2, 4),
             new THREE.MeshStandardMaterial({ color: roofColor })
@@ -486,13 +520,12 @@
         roof.position.y = 5.1;
         roof.rotation.y = Math.PI / 4;
 
-        // Glowing Neon Sign on Top
         const signMat = new THREE.MeshStandardMaterial({
             color: roofColor,
             emissive: roofColor,
             emissiveIntensity: isNight ? 1.2 : 0.2
         });
-        nightLights.push(signMat);
+        nightLights.push({ material: signMat });
 
         const signProp = isBurger
             ? new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.9, 12), signMat)
@@ -520,10 +553,22 @@
         parkPropsGroup.add(tree);
     }
 
-    // Raycaster to place items when clicking grass
+    // Raycaster for preview ring and grass placement
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!selectedPlaceType) return;
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObject(ground);
+        if (hits.length > 0) {
+            placementRing.position.x = hits[0].point.x;
+            placementRing.position.z = hits[0].point.z;
+        }
+    });
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
         pointerDownPos = { x: e.clientX, y: e.clientY };
@@ -531,7 +576,7 @@
 
     renderer.domElement.addEventListener('pointerup', (e) => {
         if (!selectedPlaceType) return;
-        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return; // Ignore camera drags
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
 
         const cost = ITEM_COSTS[selectedPlaceType];
         if (money < cost) {
@@ -554,7 +599,7 @@
             guestCount += selectedPlaceType === 'ferris' ? 8 : 3;
             guestsEl.innerText = guestCount;
             showToast(`Built ${selectedPlaceType}! (+Guests)`);
-            selectPlaceItem(selectedPlaceType); // Deselect after placing
+            selectPlaceItem(selectedPlaceType);
         }
     });
 
@@ -585,8 +630,8 @@
         guestActors.push({ mesh: g, angle, rad, speed: 0.15 + Math.random() * 0.25 });
     }
 
-    // --- COASTER TRACK DATA & 3D BUILDER (STATION, CHAIN LIFT, RAILS) ---
-    let nodes = []; // { pos, up, mode: 'normal'|'boost'|'chain'|'station', groupSize }
+    // --- COASTER TRACK DATA & 3D BUILDER ---
+    let nodes = [];
     let trackGroup = new THREE.Group();
     scene.add(trackGroup);
     let curve = null;
@@ -602,7 +647,6 @@
         const rotMatrix = new THREE.Matrix4().makeBasis(right, up, tangent.clone().negate());
         stationGroup.quaternion.setFromRotationMatrix(rotMatrix);
 
-        // Boarding Deck Platform
         const deck = new THREE.Mesh(
             new THREE.BoxGeometry(7.5, 0.4, 14),
             new THREE.MeshStandardMaterial({ color: 0x92400e })
@@ -610,7 +654,6 @@
         deck.position.set(0, -0.35, 0);
         deck.receiveShadow = true;
 
-        // Roof Canopy & Pillars
         const roof = new THREE.Mesh(
             new THREE.BoxGeometry(8.2, 0.45, 14.5),
             new THREE.MeshStandardMaterial({ color: 0xb91c1c })
@@ -676,7 +719,6 @@
 
             const mode = nodes[idx0].mode;
 
-            // Build Station Roof/Platform once per station segment
             if (mode === 'station' && stationBuiltAtNode !== idx0) {
                 stationBuiltAtNode = idx0;
                 buildStationPlatform(pt, right, up, tangent);
@@ -718,7 +760,6 @@
         spineMesh.castShadow = true;
         trackGroup.add(leftMesh, rightMesh, spineMesh);
 
-        // Update Excitement Rating
         const loops = nodes.filter(n => n.up.y < -0.5).length;
         const maxH = Math.max(...nodes.map(n => n.pos.y));
         exciteEl.innerText = loops > 0 && maxH > 22 ? 'Extreme!' : (maxH > 15 ? 'High' : 'Medium');
@@ -747,7 +788,6 @@
             nodes.push({ pos: cursorPos.clone(), up: cursorUp.clone(), mode: type, groupSize: 1 });
         }
         else if (type === 'chain') {
-            // Chain lift climbs upward steadily
             cursorDir.y = Math.min(0.65, Math.max(0.32, cursorDir.y + 0.25));
             cursorDir.normalize();
             cursorPos.addScaledVector(cursorDir, stepLen);
@@ -909,7 +949,6 @@
             nose.position.set(0, 0.55, -1.6);
             car.add(nose);
 
-            // Night Headlights on Front Car
             const headLight = new THREE.SpotLight(0xffffff, 45, 70, Math.PI / 5, 0.4);
             headLight.position.set(0, 0.8, -1.8);
             const target = new THREE.Object3D();
@@ -936,7 +975,7 @@
     window.resetTrain = function() {
         trainDistance = NUM_CARS * CAR_GAP + 2;
         trainSpeed = 14;
-        stationWaitTimer = 1.2; // Brief boarding stop at station
+        stationWaitTimer = 1.2;
     };
 
     window.toggleCamera = function() {
@@ -975,21 +1014,18 @@
         requestAnimationFrame(animate);
         const dt = Math.min(clock.getDelta(), 0.05);
 
-        // Spin Ferris Wheels
         ferrisWheels.forEach(fw => {
             fw.wheel.rotation.z += 0.35 * dt;
-            fw.cabins.forEach(c => { c.rotation.z = -fw.wheel.rotation.z; }); // Keep cabins upright!
+            fw.cabins.forEach(c => { c.rotation.z = -fw.wheel.rotation.z; });
         });
 
-        // Animate Walking Park Guests
         guestActors.forEach(g => {
             g.angle += g.speed * dt * 0.25;
             g.mesh.position.x = 25 + Math.cos(g.angle) * g.rad;
             g.mesh.position.z = 15 + Math.sin(g.angle) * g.rad;
-            g.mesh.position.y = Math.abs(Math.sin(g.angle * 18)) * 0.15; // Cute walking bounce
+            g.mesh.position.y = Math.abs(Math.sin(g.angle * 18)) * 0.15;
         });
 
-        // Passive Tycoon Income from Ferris Wheels & Food Stands
         incomeTimer += dt;
         if (incomeTimer >= 4.0) {
             incomeTimer = 0;
@@ -997,12 +1033,10 @@
             if (shopProfit > 0) addMoney(shopProfit);
         }
 
-        // Coaster Physics
         if (curve && totalTrackLength > 10) {
             const leadFrame = getFrameAtDistance(trainDistance);
             if (passedStationCooldown > 0) passedStationCooldown -= dt;
 
-            // Station Boarding Stop
             if (leadFrame.mode === 'station' && passedStationCooldown <= 0 && trainDistance > 25) {
                 stationWaitTimer = 1.5;
                 passedStationCooldown = 6.0;
@@ -1017,16 +1051,11 @@
                 const GRAVITY = 28.0;
                 trainSpeed -= leadFrame.tangent.y * GRAVITY * dt;
 
-                // Chain Drive Lift Hill
                 if (leadFrame.mode === 'chain') {
                     trainSpeed = Math.max(trainSpeed, 14.5);
-                }
-                // Magnetic Boost Track
-                else if (leadFrame.mode === 'boost' && trainSpeed < 48) {
+                } else if (leadFrame.mode === 'boost' && trainSpeed < 48) {
                     trainSpeed += 38.0 * dt;
-                }
-                // Station Dispatch Push
-                else if (leadFrame.mode === 'station') {
+                } else if (leadFrame.mode === 'station') {
                     trainSpeed = Math.max(trainSpeed, 13.0);
                 }
 
@@ -1045,7 +1074,6 @@
                 }
             }
 
-            // Position Multi-Car Train
             for (let i = 0; i < NUM_CARS; i++) {
                 const carDist = Math.max(0.5, trainDistance - i * CAR_GAP);
                 const frame = getFrameAtDistance(carDist);
@@ -1055,7 +1083,6 @@
                 car.quaternion.setFromRotationMatrix(rotMat);
             }
 
-            // Camera Update
             if (isPovCamera) {
                 const povOffset = leadFrame.up.clone().multiplyScalar(1.75).addScaledVector(leadFrame.tangent, 0.4);
                 camera.position.copy(leadFrame.pos).add(povOffset);
@@ -1084,7 +1111,6 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // Spawn starter park props + preset coaster
     spawnFerrisWheel(35, -10);
     spawnFoodStand(18, 22, 'burger');
     spawnFoodStand(32, 24, 'icecream');
