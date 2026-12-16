@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Rollercoaster Sandbox</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #1a1a2e;
+            color: #fff;
+            font-family: system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+        #ui {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(22, 33, 62, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+        button {
+            background: #0f3460;
+            color: white;
+            border: 1px solid #e94560;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        button:hover, button.active {
+            background: #e94560;
+        }
+        #stats {
+            font-size: 0.9rem;
+            color: #a2a8d3;
+        }
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body>
+
+<div id="ui">
+    <strong>🎢 Coaster Sandbox</strong>
+    <div class="btn-group">
+        <button id="btn-normal" class="active" onclick="setTool('normal')">Normal Track</button>
+        <button id="btn-boost" onclick="setTool('boost')">Boost Track ⚡</button>
+    </div>
+    <div class="btn-group">
+        <button onclick="spawnCar()">▶ Launch Car</button>
+        <button onclick="undoSegment()">↩ Undo</button>
+        <button onclick="clearTrack()">🗑 Clear</button>
+    </div>
+    <div id="stats">Click & drag to draw track.</div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const statsEl = document.getElementById('stats');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let tracks = [];
+    let isDrawing = false;
+    let lastPoint = null;
+    let currentTool = 'normal';
+
+    // Coaster Car Physics State
+    let car = {
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        radius: 10
+    };
+
+    const GRAVITY = 0.25;
+    const FRICTION = 0.996;
+    const BOOST_FORCE = 0.6;
+
+    function setTool(tool) {
+        currentTool = tool;
+        document.getElementById('btn-normal').classList.toggle('active', tool === 'normal');
+        document.getElementById('btn-boost').classList.toggle('active', tool === 'boost');
+    }
+
+    // Mouse Events for Track Building
+    canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isDrawing = true;
+        lastPoint = { x: e.clientX, y: e.clientY };
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!isDrawing) return;
+        const currentPoint = { x: e.clientX, y: e.clientY };
+        const dist = Math.hypot(currentPoint.x - lastPoint.x, currentPoint.y - lastPoint.y);
+
+        // Create smooth segments every 20 pixels
+        if (dist > 20) {
+            tracks.push({
+                x1: lastPoint.x,
+                y1: lastPoint.y,
+                x2: currentPoint.x,
+                y2: currentPoint.y,
+                type: currentTool
+            });
+            lastPoint = currentPoint;
+        }
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDrawing = false;
+        lastPoint = null;
+    });
+
+    function spawnCar() {
+        if (tracks.length === 0) {
+            statsEl.innerText = "Draw a track first!";
+            return;
+        }
+        car.active = true;
+        car.x = tracks[0].x1;
+        car.y = tracks[0].y1 - 15;
+        car.vx = 2; // Initial push
+        car.vy = 0;
+    }
+
+    function undoSegment() {
+        for(let i = 0; i < 5; i++) tracks.pop();
+    }
+
+    function clearTrack() {
+        tracks = [];
+        car.active = false;
+        statsEl.innerText = "Track cleared.";
+    }
+
+    // Helper: Closest point on a line segment
+    function getClosestPointOnSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return { x: x1, y: y1 };
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return { x: x1 + t * dx, y: y1 + t * dy };
+    }
+
+    function updatePhysics() {
+        if (!car.active) return;
+
+        // Apply Gravity & Air Friction
+        car.vy += GRAVITY;
+        car.vx *= FRICTION;
+        car.vy *= FRICTION;
+
+        car.x += car.vx;
+        car.y += car.vy;
+
+        // Track Collision & Constraint
+        let onTrack = false;
+        for (let seg of tracks) {
+            const closest = getClosestPointOnSegment(car.x, car.y, seg.x1, seg.y1, seg.x2, seg.y2);
+            const dx = car.x - closest.x;
+            const dy = car.y - closest.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist < car.radius + 4) {
+                onTrack = true;
+                // Push car out of track
+                const nx = dx / (dist || 1);
+                const ny = dy / (dist || 1);
+                car.x = closest.x + nx * (car.radius + 4);
+                car.y = closest.y + ny * (car.radius + 4);
+
+                // Project velocity onto track tangent
+                const segDx = seg.x2 - seg.x1;
+                const segDy = seg.y2 - seg.y1;
+                const segLen = Math.hypot(segDx, segDy);
+                const tx = segDx / segLen;
+                const ty = segDy / segLen;
+
+                let speed = car.vx * tx + car.vy * ty;
+
+                // Apply Boost if on Boost Track
+                if (seg.type === 'boost') {
+                    speed += (speed >= 0 ? BOOST_FORCE : -BOOST_FORCE);
+                }
+
+                car.vx = tx * speed;
+                car.vy = ty * speed;
+            }
+        }
+
+        const totalSpeed = Math.round(Math.hypot(car.vx, car.vy) * 5);
+        statsEl.innerText = `Speed: ${totalSpeed} mph ${onTrack ? '(On Track)' : '(Airborne!)'}`;
+
+        // Reset if out of bounds
+        if (car.y > canvas.height + 100 || car.x > canvas.width + 100 || car.x < -100) {
+            car.active = false;
+            statsEl.innerText = "Car went off-screen! Click Launch to retry.";
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Grid Background
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < canvas.width; x += 40) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+        for (let y = 0; y < canvas.height; y += 40) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+
+        // Draw Support Pillars
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < tracks.length; i += 4) {
+            ctx.beginPath();
+            ctx.moveTo(tracks[i].x1, tracks[i].y1);
+            ctx.lineTo(tracks[i].x1, canvas.height);
+            ctx.stroke();
+        }
+
+        // Draw Tracks
+        for (let seg of tracks) {
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = seg.type === 'boost' ? '#00f5d4' : '#e94560';
+            ctx.stroke();
+        }
+
+        // Draw Coaster Car
+        if (car.active) {
+            ctx.beginPath();
+            ctx.arc(car.x, car.y, car.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#fee440';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#1a1a2e';
+            ctx.stroke();
+        }
+    }
+
+    function loop() {
+        updatePhysics();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    loop();
+</script>
+</body>
+</html>
