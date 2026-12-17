@@ -1,160 +1,405 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>3D Coaster Tracks Only</title>
-<style>
-body{margin:0;overflow:hidden;background:#0f172a;font-family:sans-serif;user-select:none}
-#ui{position:fixed;top:10px;left:10px;background:#1e293be6;color:#fff;padding:10px;border-radius:10px;width:220px;display:grid;gap:5px;font-size:12px}
-button{background:#334155;color:#fff;border:1px solid #475569;padding:6px;border-radius:5px;cursor:pointer}
-button:hover{background:#2563eb}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Rollercoaster Sandbox v2</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #1a1a2e;
+            color: #fff;
+            font-family: system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+        #ui {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(22, 33, 62, 0.92);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+        .btn-group {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        button {
+            background: #0f3460;
+            color: white;
+            border: 1px solid #e94560;
+            padding: 8px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.85rem;
+            transition: 0.2s;
+        }
+        button:hover, button.active {
+            background: #e94560;
+        }
+        #stats {
+            font-size: 0.85rem;
+            color: #a2a8d3;
+        }
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+    </style>
 </head>
 <body>
+
 <div id="ui">
-  <b>🎢 Track Builder</b>
-  <div class="g"><button id="pv">🎥 POV</button><button id="go" style="background:#e11d48">▶ Launch</button></div>
-  <div class="g3">
-    <button data-t="st">🚉Stn</button><button data-t="ch">⛓️Lift</button><button data-t="fw">⬆Fwd</button>
-    <button data-t="up">↗Up</button><button data-t="dn">↘Drop</button><button data-t="bs">⚡Boost</button>
-    <button data-t="lt">↖Left</button><button data-t="rt">↗Right</button><button data-t="lp">➰Loop</button>
-  </div>
-  <div class="g"><button id="pr">⭐Preset</button><button id="cl">🗑Clear</button></div>
+    <strong>🎢 Coaster Sandbox v2</strong>
+    <div class="btn-group">
+        <button id="btn-normal" class="active" onclick="setTool('normal')">Normal Track</button>
+        <button id="btn-boost" onclick="setTool('boost')">Boost ⚡</button>
+        <button id="btn-loop" onclick="setTool('loop')">Add Loop ➰</button>
+    </div>
+    <div class="btn-group">
+        <button onclick="spawnTrain()">▶ Launch Train</button>
+        <button onclick="undoSegment()">↩ Undo</button>
+        <button onclick="clearTrack()">🗑 Clear</button>
+    </div>
+    <div id="stats">Click & drag to draw left-to-right.</div>
 </div>
-<script type="module">
-import * as T from 'https://esm.sh';
-import { OrbitControls as O } from 'https://esm.sh';
 
-const $ = id => document.getElementById(id),
-  sc = new T.Scene(),
-  cam = new T.PerspectiveCamera(65, innerWidth / innerHeight, .1, 900),
-  ren = new T.WebGLRenderer({ antialias: 1 }),
-  ctl = new O(cam, ren.domElement);
+<canvas id="gameCanvas"></canvas>
 
-let pov = 0, nodes = [], tg = new T.Group(), curve, len = 1, dist = 0, spd = 14, wait = 0, cd = 0,
-  cp = new T.Vector3(0, 5, 30), cdv = new T.Vector3(0, 0, -1);
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const statsEl = document.getElementById('stats');
 
-sc.background = new T.Color(0x0f172a);
-cam.position.set(50, 40, 60);
-ren.setSize(innerWidth, innerHeight);
-document.body.append(ren.domElement);
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
 
-let l1 = new T.HemisphereLight(0xffffff, 0x334155, 1),
-  l2 = new T.DirectionalLight(0xffffff, 1.2);
-l2.position.set(50, 90, 40);
-sc.add(l1, l2, tg);
+    let tracks = [];
+    let isDrawing = false;
+    let lastPoint = null;
+    let currentTool = 'normal';
 
-let cars = [0, 1, 2].map(i => {
-  let c = new T.Mesh(new T.BoxGeometry(1.5, .8, 2), new T.MeshStandardMaterial({ color: i ? 0x38bdf8 : 0xfacc15 }));
-  sc.add(c);
-  return c;
-});
+    // Train configuration
+    let train = [];
+    const NUM_CARS = 4;
+    const CAR_RADIUS = 8;
+    const CAR_SPACING = 20;
 
-let build = () => {
-  tg.clear();
-  if (nodes.length < 2) return;
-  curve = new T.CatmullRomCurve3(nodes.map(n => n.p));
-  len = curve.getLength();
-  let n = Math.max(40, len | 0), lp = [], rp = [];
-  for (let i = 0; i <= n; i++) {
-    let t = i / n, p = curve.getPointAt(t), tn = curve.getTangentAt(t),
-      f = t * (nodes.length - 1), i0 = f | 0,
-      u = nodes[i0].u.clone().lerp(nodes[Math.min(nodes.length - 1, i0 + 1)].u, f - i0).normalize(),
-      r = new T.Vector3().crossVectors(tn, u).normalize();
-    lp.push(p.clone().addScaledVector(r, -.8));
-    rp.push(p.clone().addScaledVector(r, .8));
-    if (i % 2 == 0) {
-      let tie = new T.Mesh(new T.BoxGeometry(2, .15, .3), new T.MeshStandardMaterial({
-        color: nodes[i0].m == 'bs' ? 0x00f5d4 : nodes[i0].m == 'ch' ? 0xf59e0b : 0x475569
-      }));
-      tie.position.copy(p).addScaledVector(u, -.15);
-      tie.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(r, u, tn.clone().negate()));
-      tg.add(tie);
+    // Physics constants
+    const GRAVITY = 0.25;
+    const FRICTION = 0.997;
+    const BOOST_FORCE = 0.65;
+
+    function setTool(tool) {
+        currentTool = tool;
+        ['normal', 'boost', 'loop'].forEach(t => {
+            document.getElementById(`btn-${t}`).classList.toggle('active', t === tool);
+        });
+        statsEl.innerText = tool === 'loop' 
+            ? "Click anywhere to place a Loop-de-Loop!" 
+            : "Click & drag to draw track.";
     }
-  }
-  [lp, rp].forEach(pts => tg.add(new T.Mesh(
-    new T.TubeGeometry(new T.CatmullRomCurve3(pts), n, .12, 6, 0),
-    new T.MeshStandardMaterial({ color: 0xe11d48 })
-  )));
-};
 
-let add = t => {
-  if (!nodes.length) {
-    cp.set(0, 5, 30); cdv.set(0, 0, -1);
-    nodes.push({ p: cp.clone(), u: new T.Vector3(0, 1, 0), m: 'st' });
-  }
-  let u = new T.Vector3(0, 1, 0), r = new T.Vector3().crossVectors(cdv, u).normalize();
-  if (t == 'lp') {
-    cdv.y = 0; cdv.normalize();
-    let o = cp.clone(), f = cdv.clone();
-    for (let i = 1; i <= 10; i++) {
-      let a = i / 10 * 6.283,
-        p = o.clone().addScaledVector(f, Math.sin(a) * 12).addScaledVector(u, 12 - Math.cos(a) * 12).addScaledVector(r, i * .4),
-        uv = f.clone().multiplyScalar(-Math.sin(a)).addScaledVector(u, Math.cos(a)).normalize();
-      nodes.push({ p, u: uv, m: i < 3 ? 'bs' : 'no' });
-      cp.copy(p);
+    // Create a track segment with an "upward" normal vector (nx, ny)
+    function addSegment(x1, y1, x2, y2, type = 'normal') {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len === 0) return;
+
+        // Left-hand normal points "up" when drawing left-to-right
+        // And points inward on a counter-clockwise loop!
+        const nx = dy / len;
+        const ny = -dx / len;
+
+        tracks.push({ x1, y1, x2, y2, nx, ny, type });
     }
-  } else {
-    if (t == 'up' || t == 'ch') cdv.y = Math.min(.7, cdv.y + .3);
-    if (t == 'dn') cdv.y = Math.max(-.7, cdv.y - .3);
-    if (t == 'lt' || t == 'rt') cdv.applyAxisAngle(u, t == 'lt' ? .5 : -.5);
-    if (t == 'st') cdv.y = 0;
-    cdv.normalize();
-    cp.addScaledVector(cdv, 12);
-    nodes.push({ p: cp.clone(), u, m: t });
-  }
-  build();
-};
 
-let reset = () => { dist = 8; spd = 14; wait = 1 },
-  preset = () => { nodes = []; ['st', 'ch', 'ch', 'ch', 'up', 'dn', 'dn', 'bs', 'lp', 'lt', 'lt', 'st'].forEach(add); reset() };
+    // Generate a smooth vertical Loop-de-Loop
+    function createLoop(cx, cy, radius = 85) {
+        const steps = 36;
+        const startX = cx - radius * 0.4;
+        const bottomY = cy + radius;
 
-$('pv').onclick = () => { pov = !pov; ctl.enabled = !pov };
-$('go').onclick = reset;
-$('pr').onclick = preset;
-$('cl').onclick = () => { nodes = []; tg.clear(); curve = 0 };
-document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => add(b.dataset.t));
+        // Connect from previous track end if it exists
+        if (tracks.length > 0) {
+            const last = tracks[tracks.length - 1];
+            addSegment(last.x2, last.y2, startX, bottomY, 'boost');
+        }
 
-preset();
-let clk = new T.Clock();
-(function loop() {
-  requestAnimationFrame(loop);
-  let dt = Math.min(clk.getDelta(), .05);
-  if (curve && len > 8) {
-    let f = d => {
-      let t = Math.max(0, Math.min(1, d / len)), p = curve.getPointAt(t), tn = curve.getTangentAt(t),
-        fi = t * (nodes.length - 1), i0 = fi | 0,
-        u = nodes[i0].u.clone().lerp(nodes[Math.min(nodes.length - 1, i0 + 1)].u, fi - i0).normalize(),
-        r = new T.Vector3().crossVectors(tn, u).normalize();
-      return { p, tn, r, u: new T.Vector3().crossVectors(r, tn).normalize(), m: nodes[i0].m };
-    }, ld = f(dist);
-    if (cd > 0) cd -= dt;
-    if (ld.m == 'st' && cd <= 0 && dist > 20) { wait = 1.2; cd = 5; }
-    if (wait > 0) wait -= dt;
-    else {
-      spd -= ld.tn.y * 26 * dt;
-      if (ld.m == 'ch') spd = Math.max(spd, 14);
-      if (ld.m == 'bs' && spd < 45) spd += 35 * dt;
-      spd *= 1 - .06 * dt;
-      if (spd < 8 && ld.tn.y > -.1) spd = 8;
-      dist += spd * dt;
-      if (dist >= len - 1) reset();
+        let prevX = startX;
+        let prevY = bottomY;
+
+        // Counter-clockwise circle with slight horizontal offset (teardrop shape)
+        for (let i = 1; i <= steps; i++) {
+            const progress = i / steps;
+            const angle = Math.PI / 2 - progress * Math.PI * 2;
+            const offsetX = progress * (radius * 0.8);
+            const x = cx - radius * 0.4 + offsetX + Math.cos(angle) * radius;
+            const y = cy + Math.sin(angle) * radius;
+
+            addSegment(prevX, prevY, x, y, 'normal');
+            prevX = x;
+            prevY = y;
+        }
     }
-    cars.forEach((c, i) => {
-      let fr = f(Math.max(.5, dist - i * 2.4));
-      c.position.copy(fr.p).addScaledVector(fr.u, .5);
-      c.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(fr.r, fr.u, fr.tn.clone().negate()));
+
+    // Mouse Controls
+    canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+
+        if (currentTool === 'loop') {
+            createLoop(e.clientX, e.clientY);
+            return;
+        }
+
+        isDrawing = true;
+        // Snap to end of last track if close enough
+        if (tracks.length > 0) {
+            const last = tracks[tracks.length - 1];
+            if (Math.hypot(e.clientX - last.x2, e.clientY - last.y2) < 35) {
+                lastPoint = { x: last.x2, y: last.y2 };
+                return;
+            }
+        }
+        lastPoint = { x: e.clientX, y: e.clientY };
     });
-    if (pov) {
-      cam.position.copy(ld.p).addScaledVector(ld.u, 1.6);
-      cam.up.copy(ld.u);
-      cam.lookAt(ld.p.clone().addScaledVector(ld.tn, 10));
-    } else { cam.up.set(0, 1, 0); ctl.update(); }
-  } else ctl.update();
-  ren.render(sc, cam);
-})();
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!isDrawing || currentTool === 'loop') return;
+        const currentPoint = { x: e.clientX, y: e.clientY };
+        const dist = Math.hypot(currentPoint.x - lastPoint.x, currentPoint.y - lastPoint.y);
+
+        if (dist > 18) {
+            addSegment(lastPoint.x, lastPoint.y, currentPoint.x, currentPoint.y, currentTool);
+            lastPoint = currentPoint;
+        }
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDrawing = false;
+        lastPoint = null;
+    });
+
+    function spawnTrain() {
+        if (tracks.length < 3) {
+            statsEl.innerText = "Draw a longer track first!";
+            return;
+        }
+        train = [];
+        const startSeg = tracks[0];
+        const tx = (startSeg.x2 - startSeg.x1) / Math.hypot(startSeg.x2 - startSeg.x1, startSeg.y2 - startSeg.y1);
+        const ty = (startSeg.y2 - startSeg.y1) / Math.hypot(startSeg.x2 - startSeg.x1, startSeg.y2 - startSeg.y1);
+
+        // Spawn cars lined up along the starting track
+        for (let i = 0; i < NUM_CARS; i++) {
+            const offset = (NUM_CARS - 1 - i) * CAR_SPACING;
+            train.push({
+                x: startSeg.x1 + startSeg.nx * (CAR_RADIUS + 3) + tx * offset,
+                y: startSeg.y1 + startSeg.ny * (CAR_RADIUS + 3) + ty * offset,
+                vx: tx * 3,
+                vy: ty * 3,
+                onTrack: false
+            });
+        }
+    }
+
+    function undoSegment() {
+        for (let i = 0; i < 6; i++) tracks.pop();
+    }
+
+    function clearTrack() {
+        tracks = [];
+        train = [];
+        statsEl.innerText = "Track cleared.";
+    }
+
+    function getClosestPointOnSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return { x: x1, y: y1 };
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return { x: x1 + t * dx, y: y1 + t * dy };
+    }
+
+    function updatePhysics() {
+        if (train.length === 0) return;
+
+        // 1. Update individual car velocities & gravity
+        for (let car of train) {
+            car.vy += GRAVITY;
+            car.vx *= FRICTION;
+            car.vy *= FRICTION;
+            car.x += car.vx;
+            car.y += car.vy;
+            car.onTrack = false;
+        }
+
+        // 2. Solve rigid distance constraints between linked cars (4 iterations for stability)
+        for (let iter = 0; iter < 4; iter++) {
+            for (let i = 0; i < train.length - 1; i++) {
+                const c1 = train[i];
+                const c2 = train[i + 1];
+                const dx = c2.x - c1.x;
+                const dy = c2.y - c1.y;
+                const dist = Math.hypot(dx, dy) || 0.001;
+                const diff = (dist - CAR_SPACING) / dist;
+
+                const offsetX = dx * diff * 0.5;
+                const offsetY = dy * diff * 0.5;
+
+                c1.x += offsetX;
+                c1.y += offsetY;
+                c2.x -= offsetX;
+                c2.y -= offsetY;
+
+                // Share momentum along the coupling
+                c1.vx += offsetX * 0.4;
+                c1.vy += offsetY * 0.4;
+                c2.vx -= offsetX * 0.4;
+                c2.vy -= offsetY * 0.4;
+            }
+
+            // 3. Track Collision using directional normals (supports upside-down loops!)
+            for (let car of train) {
+                for (let seg of tracks) {
+                    const closest = getClosestPointOnSegment(car.x, car.y, seg.x1, seg.y1, seg.x2, seg.y2);
+                    const dx = car.x - closest.x;
+                    const dy = car.y - closest.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    // Check dot product with track normal so cars stay on the riding side of the rail
+                    const dotNormal = dx * seg.nx + dy * seg.ny;
+
+                    if (dist < CAR_RADIUS + 5 && dotNormal > -6) {
+                        car.onTrack = true;
+                        car.x = closest.x + seg.nx * (CAR_RADIUS + 3);
+                        car.y = closest.y + seg.ny * (CAR_RADIUS + 3);
+
+                        // Project velocity onto track tangent
+                        const tx = -seg.ny;
+                        const ty = seg.nx;
+                        let speed = car.vx * tx + car.vy * ty;
+
+                        if (seg.type === 'boost') {
+                            speed += (speed >= 0 ? BOOST_FORCE : -BOOST_FORCE);
+                        }
+
+                        car.vx = tx * speed;
+                        car.vy = ty * speed;
+                    }
+                }
+            }
+        }
+
+        // Telemetry from lead car
+        const lead = train[0];
+        const speedMph = Math.round(Math.hypot(lead.vx, lead.vy) * 5);
+        const carsOnTrack = train.filter(c => c.onTrack).length;
+        statsEl.innerText = `Speed: ${speedMph} mph | Cars on rail: ${carsOnTrack}/${NUM_CARS}`;
+
+        // Check if entire train went off-screen
+        if (train.every(c => c.y > canvas.height + 150 || c.x > canvas.width + 150 || c.x < -150)) {
+            train = [];
+            statsEl.innerText = "Train went off-screen! Click Launch to retry.";
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Background Grid
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < canvas.width; x += 40) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+        for (let y = 0; y < canvas.height; y += 40) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+
+        // Support Pillars (skip upside-down ceiling segments)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < tracks.length; i += 4) {
+            if (tracks[i].ny < 0) {
+                ctx.beginPath();
+                ctx.moveTo(tracks[i].x1, tracks[i].y1);
+                ctx.lineTo(tracks[i].x1, canvas.height);
+                ctx.stroke();
+            }
+        }
+
+        // Draw Tracks & Cross-ties (ties indicate riding side)
+        for (let seg of tracks) {
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = seg.type === 'boost' ? '#00f5d4' : '#e94560';
+            ctx.stroke();
+
+            // Small tick mark showing the riding surface normal
+            const midX = (seg.x1 + seg.x2) / 2;
+            const midY = (seg.y1 + seg.y2) / 2;
+            ctx.beginPath();
+            ctx.moveTo(midX, midY);
+            ctx.lineTo(midX + seg.nx * 5, midY + seg.ny * 5);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.stroke();
+        }
+
+        // Draw Couplings & Coaster Cars
+        if (train.length > 0) {
+            // Draw linking bars
+            ctx.beginPath();
+            ctx.moveTo(train[0].x, train[0].y);
+            for (let i = 1; i < train.length; i++) {
+                ctx.lineTo(train[i].x, train[i].y);
+            }
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#a2a8d3';
+            ctx.stroke();
+
+            // Draw cars (back to front so lead car renders on top)
+            for (let i = train.length - 1; i >= 0; i--) {
+                const car = train[i];
+                ctx.beginPath();
+                ctx.arc(car.x, car.y, CAR_RADIUS, 0, Math.PI * 2);
+                ctx.fillStyle = i === 0 ? '#fee440' : '#f15bb5'; // Yellow lead car, pink passenger cars
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#1a1a2e';
+                ctx.stroke();
+            }
+        }
+    }
+
+    function loop() {
+        updatePhysics();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    loop();
 </script>
 </body>
 </html>
