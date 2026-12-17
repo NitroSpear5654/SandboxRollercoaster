@@ -19,33 +19,54 @@
             left: 15px;
             background: rgba(22, 33, 62, 0.92);
             padding: 15px;
-            border-radius: 10px;
+            border-radius: 12px;
             border: 1px solid #0f3460;
             display: flex;
             flex-direction: column;
-            gap: 10px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            gap: 9px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
             z-index: 10;
+            min-width: 245px;
         }
         .btn-group {
             display: flex;
-            gap: 8px;
+            gap: 6px;
+        }
+        .height-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(15, 23, 42, 0.75);
+            padding: 6px 10px;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 0.9rem;
+        }
+        .height-bar strong {
+            color: #fee440;
         }
         button {
             background: #0f3460;
             color: white;
             border: 1px solid #e94560;
-            padding: 8px 12px;
-            border-radius: 5px;
+            padding: 8px 11px;
+            border-radius: 6px;
             cursor: pointer;
             font-weight: bold;
-            transition: 0.2s;
+            font-size: 0.85rem;
+            transition: 0.15s;
+            flex: 1;
         }
         button:hover, button.active {
             background: #e94560;
         }
+        .arrow-btn {
+            flex: 0 0 auto;
+            padding: 5px 12px;
+            font-size: 0.95rem;
+        }
         #stats {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             color: #a2a8d3;
         }
         canvas {
@@ -58,19 +79,32 @@
 
 <div id="ui">
     <strong>🎢 3D Coaster Sandbox</strong>
+
+    <div class="height-bar">
+        <span>Next Height: <strong id="height-val">12 ft</strong></span>
+        <div style="display:flex; gap:5px;">
+            <button id="btn-down" class="arrow-btn" title="Lower Height">▼</button>
+            <button id="btn-up" class="arrow-btn" title="Raise Height">▲</button>
+        </div>
+    </div>
+
     <div class="btn-group">
         <button id="btn-normal" class="active">Normal Track</button>
-        <button id="btn-boost">Boost Track ⚡</button>
+        <button id="btn-boost">Boost ⚡</button>
     </div>
+
     <div class="btn-group">
-        <button id="btn-launch">▶ Launch Car</button>
+        <button id="btn-loop">➰ Add Loop</button>
+        <button id="btn-launch">▶ Launch Train</button>
+    </div>
+
+    <div class="btn-group">
         <button id="btn-pov">🎥 Ride POV</button>
-    </div>
-    <div class="btn-group">
         <button id="btn-undo">↩ Undo</button>
         <button id="btn-clear">🗑 Clear</button>
     </div>
-    <div id="stats">Left-drag: Draw • Shift+Drag: Height • Right-drag: Orbit</div>
+
+    <div id="stats">Left-drag: Draw • Right-drag: Orbit • Scroll: Zoom</div>
 </div>
 
 <canvas id="c"></canvas>
@@ -79,6 +113,7 @@
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const statsEl = document.getElementById('stats');
+const heightValEl = document.getElementById('height-val');
 
 function resize() {
     canvas.width = window.innerWidth;
@@ -101,7 +136,7 @@ let isPov = false;
 let isOrbiting = false;
 let lastOrbit = { x: 0, y: 0 };
 
-function updateCameraVectors() {
+function updateCameraVectors(customUp = null) {
     if (!isPov) {
         camPos.x = camTarget.x + camDist * Math.sin(camYaw) * Math.cos(camPitch);
         camPos.y = camTarget.y + camDist * Math.sin(camPitch);
@@ -114,11 +149,13 @@ function updateCameraVectors() {
         camForward = { x: fx / fl, y: fy / fl, z: fz / fl };
     }
 
-    // Right = normalize(cross(forward, worldUp))
-    let rx = -camForward.z;
-    let rz = camForward.x;
-    const rl = Math.hypot(rx, rz) || 1;
-    camRight = { x: rx / rl, y: 0, z: rz / rl };
+    const refUp = customUp || { x: 0, y: 1, z: 0 };
+    // Right = normalize(cross(forward, refUp))
+    let rx = camForward.y * refUp.z - camForward.z * refUp.y;
+    let ry = camForward.z * refUp.x - camForward.x * refUp.z;
+    let rz = camForward.x * refUp.y - camForward.y * refUp.x;
+    const rl = Math.hypot(rx, ry, rz) || 1;
+    camRight = { x: rx / rl, y: ry / rl, z: rz / rl };
 
     // Up = cross(right, forward)
     camUp = {
@@ -148,7 +185,6 @@ function project3D(p) {
     };
 }
 
-// Raycast screen mouse position onto the 3D ground plane (y = 0)
 function screenToGround(sx, sy) {
     const fov = canvas.height * 0.85;
     const nx = (sx - canvas.width / 2) / fov;
@@ -199,24 +235,143 @@ for (let gx = -GRID_RADIUS; gx < GRID_RADIUS; gx++) {
     }
 }
 
-// --- COASTER TRACK & CAR STATE ---
-let nodes = []; // { x, y, z, boost }
+// --- COASTER TRACK & MULTI-CAR TRAIN STATE ---
+let nodes = []; // { x, y, z, up: {x,y,z}, boost, group }
+let cumDist = []; // Cumulative distance along nodes
 let isDrawing = false;
 let currentTool = 'normal';
 let currentHeight = 12;
 let lastMouseY = 0;
 let hoverGround = { x: 0, y: 0, z: 0 };
 
-let car = {
+const NUM_CARS = 4;
+const CAR_SPACING = 9;
+let train = {
     active: false,
-    segIdx: 0,
-    segT: 0,
-    speed: 35,
-    pos: { x: 0, y: 12, z: 0 },
-    dir: { x: 0, y: 0, z: -1 }
+    dist: 0,
+    speed: 45,
+    leadUp: { x: 0, y: 1, z: 0 }
 };
 
-// --- MOUSE & WHEEL EVENTS ---
+function setHeight(h) {
+    currentHeight = Math.max(4, Math.min(200, Math.round(h)));
+    heightValEl.textContent = `${currentHeight} ft`;
+}
+
+function rebuildDistances() {
+    cumDist = [0];
+    for (let i = 1; i < nodes.length; i++) {
+        const a = nodes[i - 1];
+        const b = nodes[i];
+        cumDist.push(cumDist[i - 1] + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z));
+    }
+}
+
+function getPointAtDistance(targetDist) {
+    if (nodes.length < 2) return null;
+    const total = cumDist[cumDist.length - 1];
+    const d = Math.max(0, Math.min(total, targetDist));
+
+    let idx = 0;
+    while (idx < cumDist.length - 2 && cumDist[idx + 1] < d) {
+        idx++;
+    }
+
+    const a = nodes[idx];
+    const b = nodes[idx + 1];
+    const segLen = (cumDist[idx + 1] - cumDist[idx]) || 1;
+    const t = (d - cumDist[idx]) / segLen;
+
+    const dir = {
+        x: (b.x - a.x) / segLen,
+        y: (b.y - a.y) / segLen,
+        z: (b.z - a.z) / segLen
+    };
+
+    const ux = a.up.x + (b.up.x - a.up.x) * t;
+    const uy = a.up.y + (b.up.y - a.up.y) * t;
+    const uz = a.up.z + (b.up.z - a.up.z) * t;
+    const ul = Math.hypot(ux, uy, uz) || 1;
+
+    return {
+        pos: {
+            x: a.x + (b.x - a.x) * t,
+            y: a.y + (b.y - a.y) * t,
+            z: a.z + (b.z - a.z) * t
+        },
+        dir,
+        up: { x: ux / ul, y: uy / ul, z: uz / ul },
+        boost: a.boost
+    };
+}
+
+// --- ONE-CLICK LOOP-DE-LOOP GENERATOR ---
+function addLoop() {
+    if (nodes.length < 2) {
+        // Create a starter runway if canvas is empty
+        nodes.push({ x: -20, y: 12, z: 40, up: { x: 0, y: 1, z: 0 }, boost: true, group: 1 });
+        nodes.push({ x: -20, y: 12, z: 15, up: { x: 0, y: 1, z: 0 }, boost: true, group: 1 });
+    }
+
+    const pPrev = nodes[nodes.length - 2];
+    const pLast = nodes[nodes.length - 1];
+    let fx = pLast.x - pPrev.x;
+    let fz = pLast.z - pPrev.z;
+    const fl = Math.hypot(fx, fz) || 1;
+    fx /= fl;
+    fz /= fl;
+
+    // Right-hand horizontal vector for teardrop offset
+    const rx = -fz;
+    const rz = fx;
+
+    // Boost lead-in segment so train clears the loop easily
+    const leadIn = {
+        x: pLast.x + fx * 18,
+        y: pLast.y,
+        z: pLast.z + fz * 18,
+        up: { x: 0, y: 1, z: 0 },
+        boost: true,
+        group: 18
+    };
+    nodes.push(leadIn);
+
+    const radius = 26;
+    const steps = 16;
+    for (let i = 1; i <= steps; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        const sideOffset = (i / steps) * 9;
+        nodes.push({
+            x: leadIn.x + fx * Math.sin(theta) * radius + rx * sideOffset,
+            y: leadIn.y + (radius - Math.cos(theta) * radius),
+            z: leadIn.z + fz * Math.sin(theta) * radius + rz * sideOffset,
+            up: {
+                x: -fx * Math.sin(theta),
+                y: Math.cos(theta),
+                z: -fz * Math.sin(theta)
+            },
+            boost: i <= 3,
+            group: 18
+        });
+    }
+
+    // Exit straightaway
+    const topExit = nodes[nodes.length - 1];
+    nodes.push({
+        x: topExit.x + fx * 18,
+        y: topExit.y,
+        z: topExit.z + fz * 18,
+        up: { x: 0, y: 1, z: 0 },
+        boost: false,
+        group: 18
+    });
+
+    setHeight(leadIn.y);
+    rebuildDistances();
+    statsEl.innerText = `Loop added! Total Nodes: ${nodes.length}`;
+}
+
+// --- MOUSE & KEYBOARD CONTROLS ---
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 canvas.addEventListener('wheel', e => {
@@ -235,8 +390,8 @@ canvas.addEventListener('mousedown', e => {
     lastMouseY = e.clientY;
     const hit = screenToGround(e.clientX, e.clientY);
     if (hit) {
-        if (nodes.length === 0) currentHeight = 12;
-        nodes.push({ x: hit.x, y: currentHeight, z: hit.z, boost: currentTool === 'boost' });
+        nodes.push({ x: hit.x, y: currentHeight, z: hit.z, up: { x: 0, y: 1, z: 0 }, boost: currentTool === 'boost', group: 1 });
+        rebuildDistances();
     }
 });
 
@@ -254,7 +409,7 @@ canvas.addEventListener('mousemove', e => {
     if (!isDrawing) return;
 
     if (e.shiftKey) {
-        currentHeight = Math.max(4, Math.min(180, currentHeight + (lastMouseY - e.clientY) * 0.5));
+        setHeight(currentHeight + (lastMouseY - e.clientY) * 0.5);
     }
     lastMouseY = e.clientY;
 
@@ -263,8 +418,9 @@ canvas.addEventListener('mousemove', e => {
     const dist = Math.hypot(hit.x - last.x, hit.z - last.z);
 
     if (dist > 14) {
-        nodes.push({ x: hit.x, y: currentHeight, z: hit.z, boost: currentTool === 'boost' });
-        statsEl.innerText = `Height: ${Math.round(currentHeight)}ft • Track Nodes: ${nodes.length}`;
+        nodes.push({ x: hit.x, y: currentHeight, z: hit.z, up: { x: 0, y: 1, z: 0 }, boost: currentTool === 'boost', group: 1 });
+        rebuildDistances();
+        statsEl.innerText = `Height: ${currentHeight} ft • Nodes: ${nodes.length}`;
     }
 });
 
@@ -273,7 +429,15 @@ window.addEventListener('mouseup', () => {
     isOrbiting = false;
 });
 
+window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowUp' || e.key === 'w') setHeight(currentHeight + 6);
+    if (e.key === 'ArrowDown' || e.key === 's') setHeight(currentHeight - 6);
+});
+
 // --- UI BUTTONS ---
+document.getElementById('btn-up').onclick = () => setHeight(currentHeight + 8);
+document.getElementById('btn-down').onclick = () => setHeight(currentHeight - 8);
+
 document.getElementById('btn-normal').onclick = () => {
     currentTool = 'normal';
     document.getElementById('btn-normal').classList.add('active');
@@ -286,16 +450,17 @@ document.getElementById('btn-boost').onclick = () => {
     document.getElementById('btn-normal').classList.remove('active');
 };
 
+document.getElementById('btn-loop').onclick = addLoop;
+
 document.getElementById('btn-launch').onclick = () => {
     if (nodes.length < 2) {
-        statsEl.innerText = 'Draw a track first!';
+        statsEl.innerText = 'Draw a track or click Add Loop first!';
         return;
     }
-    car.active = true;
-    car.segIdx = 0;
-    car.segT = 0;
-    car.speed = 45;
-    car.pos = { ...nodes[0] };
+    rebuildDistances();
+    train.active = true;
+    train.dist = (NUM_CARS - 1) * CAR_SPACING + 1;
+    train.speed = 50;
 };
 
 document.getElementById('btn-pov').onclick = () => {
@@ -304,79 +469,63 @@ document.getElementById('btn-pov').onclick = () => {
 };
 
 document.getElementById('btn-undo').onclick = () => {
-    nodes.splice(-3);
-    if (nodes.length > 0) currentHeight = nodes[nodes.length - 1].y;
+    if (nodes.length === 0) return;
+    const count = nodes[nodes.length - 1].group || 1;
+    nodes.splice(-count);
+    if (nodes.length > 0) setHeight(nodes[nodes.length - 1].y);
+    rebuildDistances();
 };
 
 document.getElementById('btn-clear').onclick = () => {
     nodes = [];
-    car.active = false;
+    cumDist = [];
+    train.active = false;
     isPov = false;
     document.getElementById('btn-pov').classList.remove('active');
-    currentHeight = 12;
+    setHeight(12);
     statsEl.innerText = 'Track cleared.';
 };
 
 // --- PHYSICS UPDATE ---
 function updatePhysics(dt) {
-    if (!car.active || nodes.length < 2) return;
+    if (!train.active || nodes.length < 2) return;
 
-    const p1 = nodes[car.segIdx];
-    const p2 = nodes[car.segIdx + 1];
-    if (!p2) {
-        car.active = false;
+    const totalLen = cumDist[cumDist.length - 1];
+    const lead = getPointAtDistance(train.dist);
+    if (!lead) return;
+
+    // Gravity along slope + Boost acceleration
+    train.speed -= lead.dir.y * 72 * dt;
+    if (lead.boost && train.speed < 150) train.speed += 110 * dt;
+    train.speed *= (1 - 0.06 * dt);
+    if (train.speed < 22) train.speed = 22;
+
+    train.dist += train.speed * dt;
+    train.leadUp = lead.up;
+
+    if (train.dist >= totalLen) {
+        train.active = false;
         isPov = false;
         document.getElementById('btn-pov').classList.remove('active');
-        statsEl.innerText = 'Ride finished! Click Launch to ride again.';
+        statsEl.innerText = 'Ride finished! Click Launch Train to ride again.';
         return;
     }
-
-    const dx = p2.x - p1.x;
-    const dy = p2.y - p1.y;
-    const dz = p2.z - p1.z;
-    const segLen = Math.hypot(dx, dy, dz) || 1;
-
-    car.dir = { x: dx / segLen, y: dy / segLen, z: dz / segLen };
-
-    // Gravity & Boost physics
-    car.speed -= car.dir.y * 65 * dt;
-    if (p1.boost && car.speed < 140) car.speed += 90 * dt;
-    car.speed *= (1 - 0.08 * dt);
-    if (car.speed < 18) car.speed = 18;
-
-    car.segT += (car.speed * dt) / segLen;
-    while (car.segT >= 1 && car.segIdx < nodes.length - 2) {
-        car.segT -= 1;
-        car.segIdx++;
-    }
-
-    if (car.segIdx >= nodes.length - 2 && car.segT >= 1) {
-        car.active = false;
-        isPov = false;
-        document.getElementById('btn-pov').classList.remove('active');
-        statsEl.innerText = 'Ride finished! Click Launch to ride again.';
-        return;
-    }
-
-    const a = nodes[car.segIdx];
-    const b = nodes[car.segIdx + 1];
-    car.pos = {
-        x: a.x + (b.x - a.x) * car.segT,
-        y: a.y + (b.y - a.y) * car.segT,
-        z: a.z + (b.z - a.z) * car.segT
-    };
 
     if (isPov) {
-        camPos = { x: car.pos.x, y: car.pos.y + 4.5, z: car.pos.z };
-        camForward = { ...car.dir };
+        camPos = {
+            x: lead.pos.x + lead.up.x * 4.5,
+            y: lead.pos.y + lead.up.y * 4.5,
+            z: lead.pos.z + lead.up.z * 4.5
+        };
+        camForward = { ...lead.dir };
     }
 
-    statsEl.innerText = `Speed: ${Math.round(car.speed * 1.1)} mph`;
+    statsEl.innerText = `Speed: ${Math.round(train.speed * 1.1)} mph`;
 }
 
 // --- 3D SCENE RENDERER ---
 function draw3D() {
-    updateCameraVectors();
+    updateCameraVectors(isPov ? train.leadUp : null);
 
     // Sky Gradient
     const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
@@ -385,7 +534,7 @@ function draw3D() {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 1. Render Textured 3D Grass Tiles
+    // 1. Textured 3D Grass Tiles
     for (const tile of grassTiles) {
         const pts = tile.corners.map(project3D);
         if (pts.some(p => !p)) continue;
@@ -402,7 +551,6 @@ function draw3D() {
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        // Grass tufts on nearby tiles
         if (pts[0].depth < 420) {
             for (const blade of tile.blades) {
                 const bp = project3D({ x: blade.x, y: 0, z: blade.z });
@@ -420,7 +568,7 @@ function draw3D() {
         }
     }
 
-    // 2. Render 3D Placement Cursor Ring & Elevation Line
+    // 2. 3D Placement Cursor Ring & Height Guide
     const gProj = project3D({ x: hoverGround.x, y: 0, z: hoverGround.z });
     const hProj = project3D({ x: hoverGround.x, y: currentHeight, z: hoverGround.z });
     if (gProj && hProj) {
@@ -440,10 +588,11 @@ function draw3D() {
         ctx.stroke();
     }
 
-    // 3. Render Support Pillars & 3D Coaster Track
+    // 3. Support Pillars & 3D Coaster Track
     for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
-        if (i % 2 === 0) {
+        // Draw support pillar only when track is upright (not upside-down inside a loop)
+        if (i % 2 === 0 && n.up.y > 0.3) {
             const topP = project3D(n);
             const botP = project3D({ x: n.x, y: 0, z: n.z });
             if (topP && botP) {
@@ -471,16 +620,42 @@ function draw3D() {
         }
     }
 
-    // 4. Render 3D Coaster Car
-    if (car.active && !isPov) {
-        const cp = project3D({ x: car.pos.x, y: car.pos.y + 1.5, z: car.pos.z });
-        if (cp) {
-            const r = Math.max(5, cp.scale * 3.5);
-            ctx.fillStyle = '#fee440';
+    // 4. Multi-Car Coaster Train (4 Linked Cars)
+    if (train.active) {
+        const carPoints = [];
+        for (let i = 0; i < NUM_CARS; i++) {
+            const sample = getPointAtDistance(Math.max(0, train.dist - i * CAR_SPACING));
+            if (!sample) continue;
+            const proj = project3D({
+                x: sample.pos.x + sample.up.x * 1.8,
+                y: sample.pos.y + sample.up.y * 1.8,
+                z: sample.pos.z + sample.up.z * 1.8
+            });
+            if (proj) carPoints.push({ proj, isLead: i === 0 });
+        }
+
+        // Draw couplings connecting cars
+        if (carPoints.length > 1) {
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = Math.max(2, carPoints[0].proj.scale * 1.4);
+            ctx.beginPath();
+            ctx.moveTo(carPoints[0].proj.x, carPoints[0].proj.y);
+            for (let i = 1; i < carPoints.length; i++) {
+                ctx.lineTo(carPoints[i].proj.x, carPoints[i].proj.y);
+            }
+            ctx.stroke();
+        }
+
+        // Draw cars back-to-front so lead car renders on top
+        for (let i = carPoints.length - 1; i >= 0; i--) {
+            if (isPov && carPoints[i].isLead) continue;
+            const { proj, isLead } = carPoints[i];
+            const r = Math.max(5, proj.scale * (isLead ? 3.8 : 3.2));
+            ctx.fillStyle = isLead ? '#fee440' : '#38bdf8';
             ctx.strokeStyle = '#1a1a2e';
             ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.arc(cp.x, cp.y, r, 0, Math.PI * 2);
+            ctx.arc(proj.x, proj.y, r, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
         }
