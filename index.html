@@ -44,7 +44,7 @@ input[type=range]{width:100%;accent-color:#22c55e;margin-top:6px}
 <button id="b-code" class="c-btn">🔑 Enter Save Code</button>
 <div id="s-main" class="scr">
   <div class="logo">Apex Tycoon Coaster</div>
-  <div class="ver">Pre-Version 1.23</div>
+  <div class="ver">Pre-Version 1.24</div>
   <button id="b-start" class="btn-g">START</button>
 </div>
 <div id="s-save" class="scr hid">
@@ -95,9 +95,9 @@ input[type=range]{width:100%;accent-color:#22c55e;margin-top:6px}
 </div>
 <canvas id="c"></canvas>
 <script>
-const VER='Pre-Version 1.23',C=document.getElementById('c'),X=C.getContext('2d'),$=id=>document.getElementById(id);
+const VER='Pre-Version 1.24',C=document.getElementById('c'),X=C.getContext('2d'),$=id=>document.getElementById(id);
 let W,H;const RS=()=>{W=C.width=innerWidth;H=C.height=innerHeight};addEventListener('resize',RS);RS();
-const SK='apex_tycoon_v8';let saves=JSON.parse(localStorage.getItem(SK)||'[null,null,null]'),G=null;
+const SK='apex_tycoon_v9';let saves=JSON.parse(localStorage.getItem(SK)||'[null,null,null]'),G=null;
 const save=()=>localStorage.setItem(SK,JSON.stringify(saves));
 
 function renderSlots(){
@@ -109,13 +109,17 @@ function renderSlots(){
     s.appendChild(d);
   });
 }
-window.newS=i=>{saves[i]={name:`Apex Park #${i+1}`,code:Math.floor(100000+Math.random()*900000)+'',money:500,clr:false,exp:0,chk:[],tut:0,tp:5,cn:'Apex Express',bld:[],trk:[],que:[],prp:[],inv:{},cars:0};save();G=saves[i];$('s-save').classList.add('hid');$('s-ask').classList.remove('hid')};
+window.newS=i=>{
+  saves[i]={name:`Apex Park #${i+1}`,code:Math.floor(100000+Math.random()*900000)+'',money:500,clr:false,exp:0,chk:[],tut:0,tp:5,cn:'Apex Express',bld:[],trk:[],que:[],prp:[],inv:{},cars:0};
+  save();G=saves[i];$('s-save').classList.add('hid');$('s-ask').classList.remove('hid');
+};
 window.openS=i=>{G=saves[i];G.inv=G.inv||{};G.prp=G.prp||[];G.chk=G.chk||[];G.exp=G.exp||0;G.bld.forEach(b=>{if(!b.lvl)b.lvl=1});play()};
 window.renS=i=>{const n=prompt('Rename park:',saves[i].name);if(n&&n.trim()){saves[i].name=n.trim();save();renderSlots()}};
 window.delS=i=>{if(confirm('Delete save?')){saves[i]=null;save();renderSlots()}};
 $('b-start').onclick=()=>{$('s-main').classList.add('hid');$('s-save').classList.remove('hid');renderSlots()};
 $('b-code').onclick=()=>{const c=prompt('Enter 6-digit Save Code:');if(!c)return;const i=saves.findIndex(v=>v&&v.code===c.trim());i!==-1?openS(i):alert('Code not found!')};
-$('b-ty').onclick=()=>{G.tut=1;save();play()};$('b-tn').onclick=()=>{G.tut=99;G.clr=true;save();play()};
+$('b-ty').onclick=()=>{G.tut=1;save();play()};
+$('b-tn').onclick=()=>{G.tut=99;G.clr=true;save();play()};
 
 const CAT=[
   {id:'entrance',n:'Entrance (1x6)',c:50,w:6,h:1},{id:'ticket',n:'Ticket Stand (2x3)',c:50,w:3,h:2},
