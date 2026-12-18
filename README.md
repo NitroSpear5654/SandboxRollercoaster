@@ -2,10 +2,6 @@
 
 A browser-based 3D theme park sandbox and rollercoaster builder built in a single lightweight HTML file (< 10 KB) using **Three.js** and the **Web Audio API**.
 
-![HTML5](https://shields.io)
-![JavaScript](https://shields.io)
-![Three.js](https://shields.io)
-
 ## ✨ Features
 
 ### 🏗️ 3D Track Sandbox & Physics
@@ -27,6 +23,5 @@ A browser-based 3D theme park sandbox and rollercoaster builder built in a singl
 ## 🚀 Getting Started
 
 ### Play Locally
-1. Clone or download this repository:
-   ```bash
-   git clone https://github.com
+
+1. Go to https://nitrospear5654.github.io/SandboxRollercoaster/
