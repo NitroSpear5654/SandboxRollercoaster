@@ -6,7 +6,7 @@
 .corner-btn{position:fixed;top:20px;right:20px;z-index:60;background:rgba(30,41,59,.92);border:2px solid #38bdf8;color:#38bdf8;padding:10px 18px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer}.corner-btn:hover{background:#0284c7;color:#fff}
 .slots-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;width:min(900px,92vw)}.slot-card{background:rgba(15,23,42,.92);border:2px solid rgba(255,255,255,.15);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
 .slot-title{font-size:20px;font-weight:800}.slot-code{font-family:monospace;font-size:14px;color:#38bdf8;background:rgba(56,189,248,.12);padding:4px 8px;border-radius:6px;align-self:flex-start}.slot-actions{display:flex;gap:8px;margin-top:8px}
-.btn-sm{flex:1;padding:8px 10px;border-radius:8px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:#fff;background:#334155}.btn-sm.play{background:#16a34a}.btn-sm.del{background:#dc2626}
+.btn-sm{flex:1;padding:8px 10px;border-radius:8px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:#fff;background:#334155}.btn-sm.play{background:#16a34a}.btn-sm.del{background:#dc2626}.btn-sm:disabled{opacity:.4;cursor:not-allowed}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10}.hud-top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .panel{pointer-events:auto;background:rgba(15,23,42,.9);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:12px 16px}.money-box{font-size:26px;font-weight:900;color:#4ade80}.park-meta{font-size:12px;color:#94a3b8;margin-top:2px}
 #tut-box{pointer-events:auto;max-width:540px;background:rgba(15,23,42,.95);border:2px solid #facc15;border-radius:16px;padding:14px 18px}.tut-tag{font-size:11px;font-weight:800;color:#facc15;text-transform:uppercase}.tut-msg{font-size:14px;line-height:1.4;margin:6px 0 10px}.tut-btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -14,7 +14,7 @@
 #build-menu{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;background:rgba(15,23,42,.94);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px}
 .b-item{background:#1e293b;border:2px solid transparent;color:#fff;padding:7px 10px;border-radius:10px;cursor:pointer;text-align:left;min-width:105px}.b-item.selected{border-color:#38bdf8;background:#0f2942}.b-item:disabled{opacity:.38;cursor:not-allowed}.b-name{font-size:12px;font-weight:700;display:block}.b-cost{font-size:11px;color:#4ade80;font-weight:700}
 .toolbar{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.tool-btn{background:#0f172a;border:2px solid #475569;color:#fff;padding:9px 14px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer}.tool-btn.active{border-color:#facc15;color:#facc15}.tool-btn.tnt.active{border-color:#ef4444;color:#fca5a5;background:#450a0a}.tool-btn:disabled{opacity:.4;cursor:not-allowed}
-#inspector{pointer-events:auto;position:absolute;right:16px;top:90px;width:280px;background:rgba(15,23,42,.95);border:2px solid #38bdf8;border-radius:16px;padding:16px}.insp-title{font-size:17px;font-weight:800;margin-bottom:10px;display:flex;justify-content:space-between}.insp-group{background:rgba(0,0,0,.3);padding:10px;border-radius:10px;margin-bottom:10px}.insp-label{font-size:12px;color:#94a3b8;font-weight:700;margin-bottom:6px;display:block}input[type=range]{width:100%;accent-color:#22c55e}
+#inspector{pointer-events:auto;position:absolute;right:16px;top:90px;width:280px;background:rgba(15,23,42,.95);border:2px solid #38bdf8;border-radius:16px;padding:16px;z-index:25}.insp-title{font-size:17px;font-weight:800;margin-bottom:10px;display:flex;justify-content:space-between}.insp-group{background:rgba(0,0,0,.3);padding:10px;border-radius:10px;margin-bottom:10px}.insp-label{font-size:12px;color:#94a3b8;font-weight:700;margin-bottom:6px;display:block}input[type=range]{width:100%;accent-color:#22c55e}
 </style></head><body>
 <button id="btn-enter-code" class="corner-btn">🔑 Enter Save Code</button>
 <div id="screen-main" class="screen"><div class="logo">Apex Tycoon Coaster</div><button id="btn-start" class="btn-green">START</button></div>
@@ -22,7 +22,7 @@
 <div id="screen-tut-ask" class="screen hidden"><div class="panel" style="max-width:420px;text-align:center;padding:26px"><h2 style="font-size:24px;margin-bottom:10px">Welcome to your 3D Park!</h2><p style="color:#cbd5e1;margin-bottom:20px;font-size:15px">You start with <b>$500</b> on an endless field of grass. Play the guided Tutorial?</p><div style="display:flex;gap:12px"><button id="btn-tut-yes" class="btn-sm play" style="padding:12px;font-size:16px">Yes, Guide Me!</button><button id="btn-tut-no" class="btn-sm" style="padding:12px;font-size:16px">No, Sandbox</button></div></div></div>
 <div id="hud" class="hidden">
   <div class="hud-top">
-    <div class="panel"><div class="money-box" id="hud-money">$500</div><div class="park-meta" id="hud-meta"></div><div style="font-size:11px;color:#64748b;margin-top:4px">Right-Drag / Shift+Drag to Pan • Scroll to Zoom</div></div>
+    <div class="panel"><div class="money-box" id="hud-money">$500</div><div class="park-meta" id="hud-meta"></div><div style="font-size:11px;color:#64748b;margin-top:4px">Click building for Settings • Right-Drag to Pan • Scroll to Zoom</div></div>
     <div id="tut-box" class="hidden"><div class="tut-tag" id="tut-step-tag"></div><div class="tut-msg" id="tut-msg"></div><div class="tut-btns" id="tut-btns"></div></div>
   </div>
   <div id="inspector" class="hidden"><div class="insp-title"><span id="insp-name">Settings</span><button onclick="closeInspector()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px">✕</button></div><div id="insp-body"></div></div>
@@ -41,7 +41,7 @@
 <canvas id="game"></canvas>
 <script>
 const C=document.getElementById('game'),X=C.getContext('2d');let W,H;const RS=()=>{W=C.width=innerWidth;H=C.height=innerHeight};addEventListener('resize',RS);RS();
-const SK='apex_tycoon_3d_v4';let saves=JSON.parse(localStorage.getItem(SK)||'[null,null,null]'),slot=-1,G=null;
+const SK='apex_tycoon_3d_v5';let saves=JSON.parse(localStorage.getItem(SK)||'[null,null,null]'),slot=-1,G=null;
 const save=()=>localStorage.setItem(SK,JSON.stringify(saves)),$=id=>document.getElementById(id);
 
 function renderSlots(){
@@ -110,7 +110,7 @@ function renderMenu(){
       if(it.id==='car'){
         if(G.cars>=3&&s<99)return;
         if(bag>0){G.inv.car--}else{if(G.money<cost)return alert('Not enough money!');G.money-=cost}
-        G.cars++;save();updHUD();if(s===10&&G.cars>=3)nextTut(11);return;
+        G.cars++;save();updHUD();if(s===10&&G.cars>=3){setTool(null);nextTut(11)}return;
       }
       if(it.id==='queue'&&qCred===0&&bag===0){if(G.money<cost)return alert('Not enough money!');G.money-=cost;qCred+=5;save();updHUD()}
       buildId=it.id;renderMenu();
@@ -128,7 +128,7 @@ function updTut(){
   else if(s===2)msg.textContent='Open Build Menu and place 1x Entrance ($50, 1x6 tiles with 4 entry gates). You can only buy this once!';
   else if(s===3){msg.textContent='People walk in, look around with a "?" bubble, and leave...';spawn('confused');spawn('confused');setTimeout(()=>{if(G.tut===3)nextTut(4)},3500)}
   else if(s===4)msg.textContent='"Oh! We did not add anything yet. First buy a Ticket Stand for people to buy tickets" ($50, 2x3 space).';
-  else if(s===5){msg.textContent='People enter and walk to the Ticket Stand! Click the Ticket Stand to open its settings.';spawn('to_ticket')}
+  else if(s===5){msg.textContent='People enter and walk to the Ticket Stand! Click directly on the Ticket Stand to open its settings.';spawn('to_ticket')}
   else if(s===6)msg.textContent='Under Global Tickets, drag the slider to $10! (Upgrades to Level 10 unlock after the tutorial).';
   else if(s===7)msg.textContent='2 people bought tickets (+$20 -> $120) and 1 left thinking it was too expensive ($)! Now buy a Snack Bar ($50)!';
   else if(s===8){msg.textContent='"It will give you money when people buy it. Level 1 gives $5 every time someone buys it." Watch 6 people buy snacks (+$30 -> $150)!';const sn=G.bld.find(b=>b.t==='snack');let k=0;const iv=setInterval(()=>{if(G.tut!==8)return clearInterval(iv);spawn('to_snack');addCash(5,sn?sn.x+1:10,sn?sn.y+1:10);if(++k>=6){clearInterval(iv);setTimeout(()=>nextTut(9),1200)}},550)}
@@ -136,7 +136,7 @@ function updTut(){
   else if(s===10)msg.textContent=`Click "Coaster Car" 3 times in Build Menu (${G.cars}/3 placed — FREE for tutorial!). Watch them appear on the station!`;
   else if(s===11){
     const st=G.trk.filter(t=>t.t==='straight').length,tu=G.trk.filter(t=>t.t==='turn').length,qu=G.que.length;
-    msg.textContent=`Place: Straight Rails (${st}/9 at $5), Turn Rails (${tu}/4 at $5), Line Spaces (${qu}/10 — bulk of 5 for $5). Tip: Use 🧨 Destroy to pick up blocks into your bag!`;
+    msg.textContent=`Place: Straight Rails (${st}/9 at $5), Turn Rails (${tu}/4 at $5), Line Spaces (${qu}/10 — bulk of 5 for $5). Use 🧨 Destroy anytime to put blocks back into your bag!`;
     if(st>=9&&tu>=4&&qu>=10){const b=document.createElement('button');b.className='btn-sm play';b.textContent='Finish Tutorial & Unlock Shovel + Tools!';b.onclick=()=>nextTut(12);btns.appendChild(b)}
   }else if(s===12){msg.textContent='Unlocked: Digging Shovel (exponential land expansion), 🧨 Destroy TNT, Up Rails ($5), Loop-de-Loops, Fences, Walls, Wrench, and Level 10 Upgrades!';const b=document.createElement('button');b.className='btn-sm play';b.textContent='Start Full 3D Sandbox!';b.onclick=()=>nextTut(99);btns.appendChild(b)}
 }
@@ -161,7 +161,9 @@ window.setTP=v=>{G.tPrice=+v;save();const l=document.querySelector('#inspector .
 window.upBld=(id,c)=>{const b=G.bld.find(x=>x.id===id);if(!b||b.lvl>=10||G.money<c)return alert('Cannot upgrade!');G.money-=c;b.lvl++;save();updHUD();openInsp(b)};
 
 function setTool(t){
-  tool=tool===t?null:t;$('build-menu').classList.toggle('hidden',tool!=='build');
+  tool=tool===t?null:t;
+  if(tool!=='build')buildId=null;
+  $('build-menu').classList.toggle('hidden',tool!=='build');
   ['build','wrench','destroy','shovel'].forEach(k=>$('tool-'+k).classList.toggle('active',tool===k));
 }
 ['build','wrench','destroy','shovel'].forEach(k=>$('tool-'+k).onclick=()=>setTool(k));
@@ -201,16 +203,20 @@ function actTile(gx,gy){
   }
   if(!cleared(gx,gy))return;
 
-  // 🧨 DESTROY TOOL: Destroys clicked block/building/track/prop & sends it back to Inventory!
   if(tool==='destroy'){
     const ti=G.trk.findIndex(t=>t.x===gx&&t.y===gy);
-    if(ti!==-1){const item=G.trk.splice(ti,1)[0];G.inv[item.t]=(G.inv[item.t]||0)+1;pops.push({x:gx+.5,y:gy+.5,t:'+1 Bag',c:'#fca5a5',l:50});save();updHUD();updTut();return}
+    if(ti!==-1){const item=G.trk.splice(ti,1)[0];G.inv[item.t]=(G.inv[item.t]||0)+1;pops.push({x:gx+.5,y:gy+.5,t:'🧨 +1 Bag',c:'#fca5a5',l:55});save();updHUD();updTut();setTool(null);return}
     const qi=G.que.findIndex(q=>q.x===gx&&q.y===gy);
-    if(qi!==-1){G.que.splice(qi,1);G.inv.queue=(G.inv.queue||0)+1;pops.push({x:gx+.5,y:gy+.5,t:'+1 Queue Bag',c:'#fca5a5',l:50});save();updHUD();updTut();return}
+    if(qi!==-1){G.que.splice(qi,1);G.inv.queue=(G.inv.queue||0)+1;pops.push({x:gx+.5,y:gy+.5,t:'🧨 +1 Queue Bag',c:'#fca5a5',l:55});save();updHUD();updTut();setTool(null);return}
     const pi=G.prp.findIndex(p=>p.x===gx&&p.y===gy);
-    if(pi!==-1){const item=G.prp.splice(pi,1)[0];G.inv[item.t]=(G.inv[item.t]||0)+1;pops.push({x:gx+.5,y:gy+.5,t:'+1 Bag',c:'#fca5a5',l:50});save();updHUD();return}
+    if(pi!==-1){const item=G.prp.splice(pi,1)[0];G.inv[item.t]=(G.inv[item.t]||0)+1;pops.push({x:gx+.5,y:gy+.5,t:'🧨 +1 Bag',c:'#fca5a5',l:55});save();updHUD();setTool(null);return}
     const bi=G.bld.findIndex(b=>gx>=b.x&&gx<b.x+b.w&&gy>=b.y&&gy<b.y+b.h);
-    if(bi!==-1){const item=G.bld.splice(bi,1)[0];G.inv[item.t]=(G.inv[item.t]||0)+1;pops.push({x:gx+.5,y:gy+.5,t:`+${item.t} Bag`,c:'#fca5a5',l:55});save();updHUD();return}
+    if(bi!==-1){
+      if(G.bld[bi].t==='entrance')return alert('Your Park Entrance cannot be destroyed!');
+      const item=G.bld.splice(bi,1)[0];G.inv[item.t]=(G.inv[item.t]||0)+1;
+      if(item.t==='station'&&G.cars>0){G.inv.car=(G.inv.car||0)+G.cars;G.cars=0}
+      closeInspector();pops.push({x:gx+.5,y:gy+.5,t:`🧨 ${item.t} -> Bag`,c:'#fca5a5',l:60});save();updHUD();setTool(null);return;
+    }
     return;
   }
 
@@ -241,16 +247,26 @@ function actTile(gx,gy){
     }
     for(let dx=0;dx<it.w;dx++)for(let dy=0;dy<it.h;dy++)if(!cleared(gx+dx,gy+dy))return alert('Must place on cleared land!');
     if(bag>0){G.inv[it.id]--}else{if(G.money<it.c)return alert('Not enough money!');G.money-=it.c}
-    G.bld.push({id:Date.now()+'',t:it.id,x:gx,y:gy,w:it.w,h:it.h,r:0,lvl:1});save();updHUD();
-    if(it.id==='entrance'&&G.tut===2){buildId=null;nextTut(3)}
-    if(it.id==='ticket'&&G.tut===4){buildId=null;nextTut(5)}
-    if(it.id==='snack'&&G.tut===7){buildId=null;nextTut(8)}
-    if(it.id==='station'&&G.tut===9){buildId=null;nextTut(10)}
+    G.bld.push({id:Date.now()+'',t:it.id,x:gx,y:gy,w:it.w,h:it.h,r:0,lvl:1});
+    setTool(null);save();updHUD();
+    if(it.id==='entrance'&&G.tut===2)nextTut(3);
+    if(it.id==='ticket'&&G.tut===4)nextTut(5);
+    if(it.id==='snack'&&G.tut===7)nextTut(8);
+    if(it.id==='station'&&G.tut===9)nextTut(10);
   }
 }
 
-C.onpointerdown=e=>{if(!G)return;if(e.button===2||e.shiftKey){pan=true;pStart={x:e.clientX,y:e.clientY};return}hov=toGrid(e.clientX,e.clientY);if(tool){paint=true;actTile(hov.x,hov.y)}else{const b=G.bld.find(b=>hov.x>=b.x&&hov.x<b.x+b.w&&hov.y>=b.y&&hov.y<b.y+b.h);if(b)openInsp(b)}};
-C.onpointermove=e=>{if(pan){cam.px+=e.clientX-pStart.x;cam.py+=e.clientY-pStart.y;pStart={x:e.clientX,y:e.clientY}}hov=toGrid(e.clientX,e.clientY);if(paint&&['straight','turn','uprail','queue','fence','wall'].includes(buildId))actTile(hov.x,hov.y)};
+C.onpointerdown=e=>{
+  if(!G)return;
+  if(e.button===2||e.shiftKey){pan=true;pStart={x:e.clientX,y:e.clientY};return}
+  hov=toGrid(e.clientX,e.clientY);
+  // Always let clicking an existing building open its settings unless actively placing/destroying/rotating it
+  const hitB=G.bld.find(b=>hov.x>=b.x&&hov.x<b.x+b.w&&hov.y>=b.y&&hov.y<b.y+b.h);
+  if(hitB&&(!tool||(tool==='build'&&!buildId))){openInsp(hitB);return}
+  if(tool){paint=tool!=='destroy';actTile(hov.x,hov.y)}
+  else if(hitB)openInsp(hitB);
+};
+C.onpointermove=e=>{if(pan){cam.px+=e.clientX-pStart.x;cam.py+=e.clientY-pStart.y;pStart={x:e.clientX,y:e.clientY}}hov=toGrid(e.clientX,e.clientY);if(paint&&tool==='build'&&['straight','turn','uprail','queue','fence','wall'].includes(buildId))actTile(hov.x,hov.y)};
 addEventListener('pointerup',()=>{pan=false;paint=false});C.oncontextmenu=e=>e.preventDefault();C.onwheel=e=>cam.z=Math.max(.55,Math.min(2,cam.z-Math.sign(e.deltaY)*.08));
 
 function box(gx,gy,w,h,zb,zh,c1,c2,c3){
@@ -269,9 +285,14 @@ function drawLoop(){
   const sky=X.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#0c4a6e');sky.addColorStop(.55,'#38bdf8');sky.addColorStop(1,'#14532d');X.fillStyle=sky;X.fillRect(0,0,W,H);
   const f0=iso(-60,-60),f1=iso(90,-60),f2=iso(90,90),f3=iso(-60,90);X.fillStyle='#15803d';X.beginPath();X.moveTo(f0.x,f0.y);X.lineTo(f1.x,f1.y);X.lineTo(f2.x,f2.y);X.lineTo(f3.x,f3.y);X.fill();
   if(G){
-    const drawChunk=(cx,cy,sz,ok)=>{const a=iso(cx,cy),b=iso(cx+sz,cy),c=iso(cx+sz,cy+sz),d=iso(cx,cy+sz);X.fillStyle=ok?'#22c55e':'#166534';X.beginPath();X.moveTo(a.x,a.y);X.lineTo(b.x,b.y);X.lineTo(c.x,c.y);X.lineTo(d.x,d.y);X.closePath();X.fill();X.strokeStyle=ok?'#bbf7d0':'#facc15';X.lineWidth=2;X.stroke()};
+    const drawChunk=(cx,cy,sz,ok)=>{
+      const a=iso(cx,cy),b=iso(cx+sz,cy),c=iso(cx+sz,cy+sz),d=iso(cx,cy+sz);
+      X.fillStyle=ok?'#22c55e':'#166534';X.beginPath();X.moveTo(a.x,a.y);X.lineTo(b.x,b.y);X.lineTo(c.x,c.y);X.lineTo(d.x,d.y);X.closePath();X.fill();
+      X.strokeStyle=ok?'#bbf7d0':'#facc15';X.lineWidth=2;X.stroke();
+      X.strokeStyle='rgba(0,0,0,.14)';X.lineWidth=1;
+      for(let i=1;i<sz;i++){const p=iso(cx+i,cy),q=iso(cx+i,cy+sz),r=iso(cx,cy+i),s=iso(cx+sz,cy+i);X.beginPath();X.moveTo(p.x,p.y);X.lineTo(q.x,q.y);X.stroke();X.beginPath();X.moveTo(r.x,r.y);X.lineTo(s.x,s.y);X.stroke()}
+    };
     drawChunk(0,0,30,G.cleared);G.chunks.forEach(c=>drawChunk(c.x,c.y,15,true));
-    X.strokeStyle='rgba(0,0,0,.14)';X.lineWidth=1;for(let i=1;i<30;i++){const a=iso(i,0),b=iso(i,30),c=iso(0,i),d=iso(30,i);X.beginPath();X.moveTo(a.x,a.y);X.lineTo(b.x,b.y);X.stroke();X.beginPath();X.moveTo(c.x,c.y);X.lineTo(d.x,d.y);X.stroke()}
     G.que.forEach(q=>box(q.x+.08,q.y+.08,.84,.84,0,1.5,'#38bdf8','#0284c7','#0369a1'));
     G.prp.forEach(p=>p.t==='fence'?(p.r%2===0?box(p.x,p.y+.42,1,.16,0,10,'#d97706','#b45309','#92400e'):box(p.x+.42,p.y,.16,1,0,10,'#d97706','#b45309','#92400e')):(p.r%2===0?box(p.x,p.y+.35,1,.3,0,22,'#ef4444','#b91c1c','#991b1b'):box(p.x+.35,p.y,.3,1,0,22,'#ef4444','#b91c1c','#991b1b')));
     G.trk.forEach(t=>{const z=t.z||4,b=iso(t.x+.5,t.y+.5,0),tp=iso(t.x+.5,t.y+.5,z);X.strokeStyle='#475569';X.lineWidth=3*cam.z;X.beginPath();X.moveTo(b.x,b.y);X.lineTo(tp.x,tp.y);X.stroke();box(t.x+.15,t.y+.15,.7,.7,z-2,2.5,t.t==='uprail'?'#10b981':t.t==='loop'?'#facc15':'#e11d48','#9f1239','#881337');if(t.t==='loop'){X.strokeStyle='#fde047';X.lineWidth=3.5*cam.z;X.beginPath();X.arc(tp.x,tp.y-14*cam.z,14*cam.z,0,Math.PI*2);X.stroke()}});
